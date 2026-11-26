@@ -35,3 +35,7 @@ node_modules/
 ~$*.docx
 ~$*.xlsx
 ~$*.pptx
+
+# ---------- Python 缓存 ----------
+__pycache__/
+*.pyc
