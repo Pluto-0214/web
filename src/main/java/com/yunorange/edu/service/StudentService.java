@@ -1,0 +1,223 @@
+package com.yunorange.edu.service;
+
+import com.yunorange.edu.common.BusinessException;
+import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.domain.ClassInfo;
+import com.yunorange.edu.domain.Student;
+import com.yunorange.edu.domain.StudentStatusChange;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.repository.ClassInfoRepository;
+import com.yunorange.edu.repository.StudentRepository;
+import com.yunorange.edu.repository.StudentStatusChangeRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 学籍管理服务（对应功能明细 STU-01 ～ STU-03）。
+ *
+ * <p>这里的两个教学点：</p>
+ * <ol>
+ *   <li><b>分页 + 条件查询</b>：用 Specification 动态拼 where，条件为空就跳过，
+ *       一个方法支持「关键字/班级/专业/学籍状态」任意组合；</li>
+ *   <li><b>避免 N+1</b>：班级、专业、院系先用一条 join fetch 查成 Map，
+ *       再在内存里组装 DTO，120 条学生记录也只发 2 条 SQL。</li>
+ * </ol>
+ */
+@Service
+public class StudentService {
+
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final StudentRepository studentRepository;
+    private final ClassInfoRepository classInfoRepository;
+    private final StudentStatusChangeRepository changeRepository;
+    private final CreditService creditService;
+    private final com.yunorange.edu.repository.SysUserRepository userRepository;
+
+    public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
+                          StudentStatusChangeRepository changeRepository, CreditService creditService,
+                          com.yunorange.edu.repository.SysUserRepository userRepository) {
+        this.studentRepository = studentRepository;
+        this.classInfoRepository = classInfoRepository;
+        this.changeRepository = changeRepository;
+        this.creditService = creditService;
+        this.userRepository = userRepository;
+    }
+
+    /* ==================== 查询 ==================== */
+
+    @Transactional(readOnly = true)
+    public PageResult<Dtos.StudentRow> page(int page, int size, String keyword,
+                                            Long classId, Long majorId, String status) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+
+        Specification<Student> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (StringUtils.hasText(keyword)) {
+                String like = "%" + keyword.trim() + "%";
+                predicates.add(cb.or(
+                        cb.like(root.get("name"), like),
+                        cb.like(root.get("studentNo"), like)));
+            }
+            if (classId != null) {
+                predicates.add(cb.equal(root.get("classInfo").get("id"), classId));
+            }
+            if (majorId != null) {
+                predicates.add(cb.equal(root.get("classInfo").get("major").get("id"), majorId));
+            }
+            if (StringUtils.hasText(status)) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<Student> pageData = studentRepository.findAll(spec,
+                PageRequest.of(safePage - 1, safeSize, Sort.by("studentNo")));
+
+        Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
+                .collect(Collectors.toMap(ClassInfo::getId, c -> c));
+
+        List<Dtos.StudentRow> rows = pageData.getContent().stream()
+                .map(s -> toRow(s, classMap.get(s.getClassInfo().getId())))
+                .toList();
+
+        return PageResult.of(rows, pageData.getTotalElements(), safePage, safeSize);
+    }
+
+    /** 学籍详情：基本信息 + 异动历史 + 学分进度，三个区域一次返回（对应页面 UI-04） */
+    @Transactional(readOnly = true)
+    public Dtos.StudentDetail detail(Long id) {
+        Student student = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        ClassInfo clazz = classInfoRepository.findAllWithMajor().stream()
+                .filter(c -> c.getId().equals(student.getClassInfo().getId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException("班级数据异常"));
+
+        Dtos.StudentRow base = toRow(student, clazz);
+        List<Dtos.StatusChangeRow> changes = changeRepository.findByStudentIdWithStudent(id).stream()
+                .map(this::toChangeRow)
+                .toList();
+        Dtos.CreditSummary credit = creditService.summary(id);
+        return new Dtos.StudentDetail(base, changes, credit);
+    }
+
+    /**
+     * 「我的学籍」：根据当前登录账号反查自己的档案。
+     * <p>这是数据级权限的演示——学生角色不传任何 id，服务端只认令牌里的身份，
+     * 因此无论前端怎么改请求参数，都只能看到自己。</p>
+     */
+    @Transactional(readOnly = true)
+    public Dtos.StudentDetail detailByUsername(String username) {
+        Long userId = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(401, "登录状态已失效"))
+                .getId();
+        Student self = studentRepository.findByUserId(userId)
+                .orElseThrow(() -> new BusinessException(403, "当前账号未绑定学籍档案（请用学生账号登录）"));
+        return detail(self.getId());
+    }
+
+    /* ==================== 增删改 ==================== */
+    @Transactional
+    public Dtos.StudentRow create(Dtos.StudentSaveRequest req) {
+        validate(req);
+        if (studentRepository.findByStudentNo(req.studentNo().trim()).isPresent()) {
+            throw new BusinessException(409, "学号已存在：" + req.studentNo());
+        }
+        Student s = new Student();
+        apply(s, req);
+        studentRepository.save(s);
+        return toRow(s, classInfoRepository.findById(req.classId()).orElseThrow());
+    }
+
+    @Transactional
+    public Dtos.StudentRow update(Long id, Dtos.StudentSaveRequest req) {
+        validate(req);
+        Student s = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        // 学号唯一性校验要排除自己，否则「不改学号直接保存」也会报冲突
+        studentRepository.findByStudentNo(req.studentNo().trim())
+                .filter(other -> !other.getId().equals(id))
+                .ifPresent(other -> {
+                    throw new BusinessException(409, "学号已被占用：" + req.studentNo());
+                });
+        apply(s, req);
+        studentRepository.save(s);
+        return toRow(s, classInfoRepository.findById(req.classId()).orElseThrow());
+    }
+
+    @Transactional
+    public void delete(Long id) {
+        Student s = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        try {
+            studentRepository.delete(s);
+        } catch (DataIntegrityViolationException e) {
+            // 外键约束：有成绩/异动记录的学生不能物理删除，保持数据完整性
+            throw new BusinessException(409, "该学生存在成绩或异动记录，不能删除，可改为将学籍状态置为「退学」");
+        }
+    }
+
+    /* ==================== 内部方法 ==================== */
+
+    private void validate(Dtos.StudentSaveRequest req) {
+        if (!StringUtils.hasText(req.studentNo())) {
+            throw new BusinessException("学号不能为空");
+        }
+        if (!StringUtils.hasText(req.name())) {
+            throw new BusinessException("姓名不能为空");
+        }
+        if (req.classId() == null) {
+            throw new BusinessException("请选择班级");
+        }
+        if (req.gender() == null || !List.of("男", "女").contains(req.gender())) {
+            throw new BusinessException("性别只能为男或女");
+        }
+    }
+
+    private void apply(Student s, Dtos.StudentSaveRequest req) {
+        ClassInfo clazz = classInfoRepository.findById(req.classId())
+                .orElseThrow(() -> new BusinessException("班级不存在：" + req.classId()));
+        s.setStudentNo(req.studentNo().trim());
+        s.setName(req.name().trim());
+        s.setGender(req.gender());
+        s.setClassInfo(clazz);
+        s.setEnrollYear(req.enrollYear() == null ? clazz.getGrade() : req.enrollYear());
+        s.setStatus(StringUtils.hasText(req.status()) ? req.status() : "在读");
+        s.setPhone(req.phone());
+        s.setEmail(req.email());
+    }
+
+    private Dtos.StudentRow toRow(Student s, ClassInfo clazz) {
+        String className = clazz == null ? "" : clazz.getClassName();
+        String majorName = clazz == null ? "" : clazz.getMajor().getMajorName();
+        String deptName = clazz == null ? "" : clazz.getMajor().getDept().getDeptName();
+        Long classId = clazz == null ? null : clazz.getId();
+        return new Dtos.StudentRow(s.getId(), s.getStudentNo(), s.getName(), s.getGender(), classId,
+                className, majorName, deptName, s.getEnrollYear(), s.getStatus(), s.getPhone(), s.getEmail());
+    }
+
+    private Dtos.StatusChangeRow toChangeRow(StudentStatusChange c) {
+        Student st = c.getStudent();
+        return new Dtos.StatusChangeRow(c.getId(), st.getId(), st.getStudentNo(), st.getName(),
+                st.getClassInfo() == null ? "" : st.getClassInfo().getClassName(),
+                c.getChangeType(), c.getReason(), c.getStatus(),
+                c.getApplyTime() == null ? null : TIME_FMT.format(c.getApplyTime()),
+                c.getAuditBy(), c.getAuditOpinion(),
+                c.getAuditTime() == null ? null : TIME_FMT.format(c.getAuditTime()),
+                c.getArchiveTime() == null ? null : TIME_FMT.format(c.getArchiveTime()),
+                c.getVersion());
+    }
+}
