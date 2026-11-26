@@ -1,0 +1,25 @@
+package com.yunorange.edu.web;
+
+import com.yunorange.edu.common.ApiResponse;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.service.DashboardService;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 驾驶舱接口（API-13）：一次请求返回 KPI 与 5 组图表数据。 */
+@RestController
+@RequestMapping("/api/dashboard")
+public class DashboardController {
+
+    private final DashboardService dashboardService;
+
+    public DashboardController(DashboardService dashboardService) {
+        this.dashboardService = dashboardService;
+    }
+
+    @GetMapping("/summary")
+    public ApiResponse<Dtos.DashboardData> summary() {
+        return ApiResponse.ok(dashboardService.summary());
+    }
+}
