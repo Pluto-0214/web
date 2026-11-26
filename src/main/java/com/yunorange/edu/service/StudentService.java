@@ -44,15 +44,24 @@ public class StudentService {
     private final StudentStatusChangeRepository changeRepository;
     private final CreditService creditService;
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
+    private final com.yunorange.edu.repository.ScoreRepository scoreRepository;
+    private final com.yunorange.edu.repository.GraduationAuditRepository auditRepository;
+    private final com.yunorange.edu.repository.WarningRecordRepository warningRepository;
 
     public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                           StudentStatusChangeRepository changeRepository, CreditService creditService,
-                          com.yunorange.edu.repository.SysUserRepository userRepository) {
+                          com.yunorange.edu.repository.SysUserRepository userRepository,
+                          com.yunorange.edu.repository.ScoreRepository scoreRepository,
+                          com.yunorange.edu.repository.GraduationAuditRepository auditRepository,
+                          com.yunorange.edu.repository.WarningRecordRepository warningRepository) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
         this.creditService = creditService;
         this.userRepository = userRepository;
+        this.scoreRepository = scoreRepository;
+        this.auditRepository = auditRepository;
+        this.warningRepository = warningRepository;
     }
 
     /* ==================== 查询 ==================== */
@@ -162,12 +171,18 @@ public class StudentService {
     public void delete(Long id) {
         Student s = studentRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("学生不存在：" + id));
-        try {
-            studentRepository.delete(s);
-        } catch (DataIntegrityViolationException e) {
-            // 外键约束：有成绩/异动记录的学生不能物理删除，保持数据完整性
-            throw new BusinessException(409, "该学生存在成绩或异动记录，不能删除，可改为将学籍状态置为「退学」");
+
+        // 删除前先显式统计引用：外键报错被包装后只会变成 500，提示也不明确。
+        // 这里主动拦成 409，既符合「业务冲突」的语义，也能告诉前端到底是什么挡住了删除。
+        long refs = scoreRepository.countByStudent_Id(id)
+                + changeRepository.countByStudent_Id(id)
+                + auditRepository.countByStudent_Id(id)
+                + warningRepository.countByStudent_Id(id);
+        if (refs > 0) {
+            throw new BusinessException(409, "该学生存在成绩/异动/审核/预警记录共 " + refs
+                    + " 条，不能删除；建议把学籍状态置为「退学」保留历史");
         }
+        studentRepository.delete(s);
     }
 
     /* ==================== 内部方法 ==================== */

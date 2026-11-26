@@ -11,6 +11,8 @@ public interface WarningRecordRepository
 
     long countByStatus(String status);
 
+    long countByStudent_Id(Long studentId);
+
     boolean existsByStudent_IdAndSemesterAndWarningType(Long studentId, String semester, String type);
 
     @Modifying

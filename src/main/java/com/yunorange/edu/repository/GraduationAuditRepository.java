@@ -13,6 +13,8 @@ public interface GraduationAuditRepository
 
     long countByResult(String result);
 
+    long countByStudent_Id(Long studentId);
+
     @Modifying
     @Query("delete from GraduationAudit g where g.student.id in ?1")
     void deleteByStudentIds(List<Long> studentIds);

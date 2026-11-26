@@ -13,6 +13,9 @@ public interface ScoreRepository extends JpaRepository<Score, Long> {
 
     List<Score> findBySemester(String semester);
 
+    /** 删除学籍前检查引用 */
+    long countByStudent_Id(Long studentId);
+
     /* ---------- 驾驶舱统计用的聚合查询：在数据库里算，别把 1000 行拉回内存 ---------- */
 
     long countByTotalScoreLessThan(double v);

@@ -12,6 +12,8 @@ public interface StudentStatusChangeRepository
 
     long countByStatus(String status);
 
+    long countByStudent_Id(Long studentId);
+
     @Query("select c from StudentStatusChange c join fetch c.student s join fetch s.classInfo where c.student.id = ?1 order by c.applyTime desc")
     List<StudentStatusChange> findByStudentIdWithStudent(Long studentId);
 
