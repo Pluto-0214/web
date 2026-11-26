@@ -1,0 +1,36 @@
+package com.yunorange.edu.web;
+
+import com.yunorange.edu.common.ApiResponse;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * 认证接口（对应接口清单 API-01 / API-02）。
+ * <p>Controller 只做「收参数 → 调 Service → 包响应」，业务规则全部沉在 Service 里，
+ * 这样分层清晰，答辩问「业务逻辑写在哪」时可以直接指。</p>
+ */
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    /** 登录：不需要令牌 */
+    @PostMapping("/login")
+    public ApiResponse<Dtos.LoginResponse> login(@RequestBody Dtos.LoginRequest req, HttpServletRequest request) {
+        return ApiResponse.ok("登录成功", authService.login(req, request.getRemoteAddr()));
+    }
+
+    /** 当前登录用户：前端刷新页面后用它恢复身份与菜单权限 */
+    @GetMapping("/me")
+    public ApiResponse<Dtos.UserInfo> me(Authentication auth) {
+        return ApiResponse.ok(authService.me(auth.getName()));
+    }
+}

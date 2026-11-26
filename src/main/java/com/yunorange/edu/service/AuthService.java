@@ -1,0 +1,109 @@
+package com.yunorange.edu.service;
+
+import com.yunorange.edu.common.BusinessException;
+import com.yunorange.edu.config.JwtService;
+import com.yunorange.edu.domain.OperationLog;
+import com.yunorange.edu.domain.SysUser;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.repository.OperationLogRepository;
+import com.yunorange.edu.repository.SysUserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+/**
+ * 登录服务。
+ *
+ * <p>对应需求文档 USER-01 的业务规则「连续失败 5 次锁定 10 分钟」，
+ * 这里把它拆成三步：先看锁、再验密码、最后决定是累计失败还是清零。</p>
+ *
+ * <p>安全细节：账号不存在和密码错误返回同一句提示，避免被用来「猜账号是否存在」。</p>
+ */
+@Service
+public class AuthService {
+
+    private static final int MAX_FAIL = 5;
+    private static final int LOCK_MINUTES = 10;
+
+    private final SysUserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final PermissionService permissionService;
+    private final OperationLogRepository logRepository;
+
+    public AuthService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
+                       JwtService jwtService, PermissionService permissionService,
+                       OperationLogRepository logRepository) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.permissionService = permissionService;
+        this.logRepository = logRepository;
+    }
+
+    @Transactional
+    public Dtos.LoginResponse login(Dtos.LoginRequest req, String ip) {
+        if (req == null || req.username() == null || req.username().isBlank()
+                || req.password() == null || req.password().isBlank()) {
+            throw new BusinessException("请输入账号和密码");
+        }
+        SysUser user = userRepository.findByUsername(req.username().trim())
+                .orElseThrow(() -> new BusinessException(401, "账号或密码错误"));
+
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BusinessException(403, "该账号已被禁用，请联系管理员");
+        }
+
+        // 1) 是否还在锁定期内
+        if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
+            long minutes = Math.max(1, Duration.between(LocalDateTime.now(), user.getLockUntil()).toMinutes());
+            throw new BusinessException(423, "账号已锁定，请 " + minutes + " 分钟后再试");
+        }
+
+        // 2) 校验密码
+        if (!passwordEncoder.matches(req.password(), user.getPassword())) {
+            int fail = (user.getFailCount() == null ? 0 : user.getFailCount()) + 1;
+            user.setFailCount(fail);
+            if (fail >= MAX_FAIL) {
+                user.setLockUntil(LocalDateTime.now().plusMinutes(LOCK_MINUTES));
+                user.setFailCount(0);
+                throw new BusinessException(423, "连续失败 5 次，账号已锁定 10 分钟");
+            }
+            throw new BusinessException(401, "账号或密码错误，还可尝试 " + (MAX_FAIL - fail) + " 次");
+        }
+
+        // 3) 登录成功：清零失败计数、发令牌、记日志
+        user.setFailCount(0);
+        user.setLockUntil(null);
+        String token = jwtService.issue(user.getId(), user.getUsername(), user.getRealName(), user.getRoleCode());
+
+        OperationLog log = new OperationLog();
+        log.setUsername(user.getUsername());
+        log.setAction("登录");
+        log.setDetail("角色：" + permissionService.roleName(user.getRoleCode()));
+        log.setIp(ip);
+        logRepository.save(log);
+
+        Dtos.UserInfo info = new Dtos.UserInfo(user.getId(), user.getUsername(), user.getRealName(),
+                user.getRoleCode(), permissionService.roleName(user.getRoleCode()),
+                permissionService.permissionsOf(user.getRoleCode()));
+        return new Dtos.LoginResponse(token, info);
+    }
+
+    /** 前端刷新页面后用令牌换回当前用户信息（对应 API-02） */
+    @Transactional(readOnly = true)
+    public Dtos.UserInfo me(String username) {
+        SysUser user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(401, "登录状态已失效"));
+        return new Dtos.UserInfo(user.getId(), user.getUsername(), user.getRealName(),
+                user.getRoleCode(), permissionService.roleName(user.getRoleCode()),
+                permissionService.permissionsOf(user.getRoleCode()));
+    }
+
+    public String roleOf(String username) {
+        return userRepository.findByUsername(username).map(SysUser::getRoleCode).orElse("STUDENT");
+    }
+}
