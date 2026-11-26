@@ -1,0 +1,47 @@
+server:
+  # 8080 常被其它工具占用，演示统一用 8317
+  port: 8317
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: edu-affairs
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/edu_affairs?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: TAN
+    password: TC20040214
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    # 表结构由 sql/01_schema.sql 管理，这里绝不自动建表（避免演示时改坏数据）
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+        format_sql: false
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+  web:
+    resources:
+      # 前端是纯静态页面，直接放在 src/main/resources/static 下
+      static-locations: classpath:/static/
+
+# 自定义配置：令牌密钥与有效期
+app:
+  jwt:
+    # 至少 32 个字符，生产环境应从环境变量注入，不要写进仓库
+    secret: yunorange-edu-affairs-2026-demo-secret-key-please-change-me
+    ttl-hours: 8
+
+logging:
+  level:
+    root: info
+    com.yunorange.edu: info
