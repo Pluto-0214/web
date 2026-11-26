@@ -1,0 +1,55 @@
+package com.yunorange.edu.domain;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+/**
+ * 用户表（登录账号）。
+ * <p>role_code 就是简化版 RBAC 的「角色」：ADMIN 系统管理员、AFFAIRS 教务管理员、
+ * TEACHER 教师、STUDENT 学生。权限码与角色的映射写在 PermissionService 里，
+ * 后续要升级成「用户-角色-权限」三张表时，只需要替换那一个类。</p>
+ */
+@Entity
+@Table(name = "sys_user")
+@Getter
+@Setter
+@NoArgsConstructor
+public class SysUser {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 50)
+    private String username;
+
+    /** BCrypt 摘要，长度 60，字段留 100 给未来换算法 */
+    @Column(nullable = false, length = 100)
+    private String password;
+
+    @Column(name = "real_name", nullable = false, length = 50)
+    private String realName;
+
+    /** ADMIN / AFFAIRS / TEACHER / STUDENT */
+    @Column(name = "role_code", nullable = false, length = 20)
+    private String roleCode;
+
+    /** 1 启用，0 禁用 */
+    @Column(nullable = false)
+    private Integer status = 1;
+
+    /** 连续登录失败次数，达到 5 次触发锁定 */
+    @Column(name = "fail_count", nullable = false)
+    private Integer failCount = 0;
+
+    /** 锁定截止时间，为空表示未锁定 */
+    @Column(name = "lock_until")
+    private LocalDateTime lockUntil;
+
+    @Column(name = "created_at", nullable = false)
+    private LocalDateTime createdAt = LocalDateTime.now();
+}
