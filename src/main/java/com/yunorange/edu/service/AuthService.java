@@ -33,15 +33,17 @@ public class AuthService {
     private final JwtService jwtService;
     private final PermissionService permissionService;
     private final OperationLogRepository logRepository;
+    private final LoginAttemptService attemptService;
 
     public AuthService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, PermissionService permissionService,
-                       OperationLogRepository logRepository) {
+                       OperationLogRepository logRepository, LoginAttemptService attemptService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.permissionService = permissionService;
         this.logRepository = logRepository;
+        this.attemptService = attemptService;
     }
 
     @Transactional
@@ -65,14 +67,12 @@ public class AuthService {
 
         // 2) 校验密码
         if (!passwordEncoder.matches(req.password(), user.getPassword())) {
-            int fail = (user.getFailCount() == null ? 0 : user.getFailCount()) + 1;
-            user.setFailCount(fail);
-            if (fail >= MAX_FAIL) {
-                user.setLockUntil(LocalDateTime.now().plusMinutes(LOCK_MINUTES));
-                user.setFailCount(0);
+            // 失败计数必须写进「独立事务」，否则会被下面的异常回滚掉
+            LoginAttemptService.Attempt attempt = attemptService.recordFailure(user.getId());
+            if (attempt.locked()) {
                 throw new BusinessException(423, "连续失败 5 次，账号已锁定 10 分钟");
             }
-            throw new BusinessException(401, "账号或密码错误，还可尝试 " + (MAX_FAIL - fail) + " 次");
+            throw new BusinessException(401, "账号或密码错误，还可尝试 " + attempt.remaining() + " 次");
         }
 
         // 3) 登录成功：清零失败计数、发令牌、记日志
