@@ -235,3 +235,26 @@ POST /api/status-changes/{id}/archive APPROVED → ARCHIVED
 - **想清空重来**：重跑 `sql/01_schema.sql`（会 DROP 表）+ `sql/02_seed.sql`。
 - **毕业审核结果是空的**：初始数据已预跑过 2023 级的预审（40 通过 / 20 未通过，通过率 66.7%）。
   如果重跑了 `02_seed.sql`，页面点一次「批量预审」即可恢复。
+
+---
+
+## 九、版本管理与提交记录
+
+课程要求「设计过程中有 GIT 的提交记录」，本项目按功能拆分提交，规范见
+[docs/Git提交规范.md](docs/Git提交规范.md)。
+
+```bash
+git log --oneline --graph --date=short     # 查看开发过程
+git show <hash> --stat                     # 看某次提交改了哪些文件
+```
+
+- 提交信息格式：`type(scope): 中文摘要`（feat / fix / docs / chore / build …）；
+- 每次提交对应一个可独立说明的功能点，scope 与需求编号（AUTH/STU/CHG/GRD…）对应；
+- 里程碑标签：`v0.1.0-demo`（当前可运行原型）；
+- `docs/提交记录.md`：自动导出的提交清单，可直接贴进设计报告附录。
+
+重新导出提交记录：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\export-git-log.ps1
+```
