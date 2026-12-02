@@ -5,6 +5,7 @@ import com.yunorange.edu.common.PageResult;
 import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.StudentService;
 import org.springframework.security.access.prepost.PreAuthorize;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/students")
+@Tag(name = "学籍管理", description = "学籍管理相关接口")
 public class StudentController {
 
     private final StudentService studentService;

@@ -6,6 +6,7 @@ import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.StatusChangeService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/status-changes")
+@Tag(name = "异动审批", description = "异动审批相关接口")
 public class StatusChangeController {
 
     private final StatusChangeService service;

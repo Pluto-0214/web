@@ -5,11 +5,13 @@ import com.yunorange.edu.common.PageResult;
 import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.WarningService;
 import org.springframework.security.access.prepost.PreAuthorize;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 /** 学业预警接口（API-12）。 */
 @RestController
 @RequestMapping("/api/warnings")
+@Tag(name = "学业预警", description = "学业预警相关接口")
 public class WarningController {
 
     private final WarningService warningService;

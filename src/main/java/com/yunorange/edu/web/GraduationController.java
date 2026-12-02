@@ -5,11 +5,13 @@ import com.yunorange.edu.common.PageResult;
 import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.GraduationService;
 import org.springframework.security.access.prepost.PreAuthorize;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 /** 毕业审核接口（API-10 / API-11）。 */
 @RestController
 @RequestMapping("/api/graduation")
+@Tag(name = "毕业审核", description = "毕业审核相关接口")
 public class GraduationController {
 
     private final GraduationService graduationService;

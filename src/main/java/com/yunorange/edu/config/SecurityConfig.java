@@ -56,9 +56,11 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                    // 登录接口和静态页面必须放行，否则打不开登录页
+                    // 登录接口、接口文档与静态页面必须放行，否则打不开
                     .requestMatchers("/api/auth/login").permitAll()
-                    .requestMatchers("/", "/index.html", "/assets/**", "/favicon.ico", "/error").permitAll()
+                    .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**",
+                            "/swagger-ui/**", "/swagger-resources/**", "/favicon.ico").permitAll()
+                    .requestMatchers("/", "/index.html", "/assets/**", "/error").permitAll()
                     // 其余接口一律要求已认证
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().permitAll())

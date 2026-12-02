@@ -5,6 +5,7 @@ import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "认证", description = "认证相关接口")
 public class AuthController {
 
     private final AuthService authService;

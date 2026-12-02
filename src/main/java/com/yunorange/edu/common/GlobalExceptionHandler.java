@@ -31,6 +31,18 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.fail(403, "当前角色无权访问该功能"));
     }
 
+    /**
+     * 静态资源不存在（Spring Boot 3.2 起缺资源会抛 NoResourceFoundException）。
+     * <p>不单独处理的话会落到下面的兜底分支，变成 500 并打一整页堆栈——
+     * 浏览器顺手请求 favicon.ico 就能把日志刷满，这是实测踩到的坑。</p>
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(
+            org.springframework.web.servlet.resource.NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.fail(404, "资源不存在：" + e.getResourcePath()));
+    }
+
     /** 兜底：打印完整堆栈便于调试，但不把堆栈暴露给前端 */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleOther(Exception e) {
