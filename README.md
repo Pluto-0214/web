@@ -164,11 +164,11 @@ POST /api/status-changes/{id}/archive APPROVED → ARCHIVED
 
 学生详情、毕业审核、预警、驾驶舱都用它算，所以数字永远对得上。
 
-### 4）为什么不用 ECharts
+### 4）图表为什么是手写 SVG
 
-本机外网被完全阻断（npm / Maven 镜像全部连不上），拿不到 ECharts 脚本。
-`charts.js` 用 200 行手写 SVG 实现了同样效果，还更贴合参考图的配色。
-等网络恢复，把 `charts.js` 的函数替换成 ECharts 即可，调用方不用改。
+前端 `src/utils/charts.js` 用 200 行手写 SVG 画了环形、柱状、折线、横条与进度环，
+好处是零依赖、样式完全可控（配色与参考插画一致）。若要换成 ECharts，
+只需替换这几个导出函数，调用方（视图组件）不用改。
 
 ---
 
@@ -219,9 +219,9 @@ POST /api/status-changes/{id}/archive APPROVED → ARCHIVED
 
 | 项 | 现状 | 下一步 |
 | --- | --- | --- |
-| 接口文档 | 无 Swagger/Knife4j（离线仓库没有该 jar，外网也下不到） | 网络恢复后加 `knife4j-openapi3-jakarta-spring-boot-starter`，代码里补注解即可 |
-| 前端框架 | 原生 JS（初版刻意如此，方便先定视觉和交互） | 按同样视觉迁移到 Vue 3 + Vite + Element Plus + Pinia |
-| 图表 | 手写 SVG | 换 ECharts，接口数据结构已按图表维度组织好，替换成本低 |
+| 接口文档 | ✅ 已接入 Knife4j 4.5，访问 `/doc.html` 可在线调试 | — |
+| 前端框架 | ✅ 已迁移 Vue 3.5 + Vite 5.4 + Element Plus 2.14 + Pinia 2.3 + Axios 1.21 | — |
+| 图表 | 手写 SVG（无额外依赖，离线可用） | 需要更丰富的图表时再换 ECharts，接口已按图表维度组织好 |
 | 打包 | `mvn package` 需联网下载 boot 插件依赖 | 网络可用后 `mvn clean package` 打成 jar 直接 `java -jar` |
 | 密码 | 演示账号统一 123456 | 上线前强制改密 + 加图形验证码 |
 
@@ -258,3 +258,37 @@ git show <hash> --stat                     # 看某次提交改了哪些文件
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\export-git-log.ps1
 ```
+
+
+---
+
+## 十、前端工程（Vue 3）
+
+原型阶段的前端是原生 HTML/CSS/JS，现已迁移为 **Vue 3 + Vite + Element Plus + Pinia + Axios**，
+源码在 `frontend/`，构建产物输出到 `src/main/resources/static/`，由 Spring Boot 直接托管。
+
+```bash
+cd frontend
+npm install          # 首次
+npm run dev          # 开发：http://localhost:5173（/api 代理到 8317）
+npm run build        # 构建：产物写入 ../src/main/resources/static
+```
+
+目录结构：
+
+```
+frontend/src/
+├── main.js            入口：注册 Pinia、Router、Element Plus（中文包）
+├── App.vue
+├── router/index.js    路由表 + 全局守卫（未登录跳登录、无权限跳 403 页）
+├── stores/user.js     Pinia：令牌、用户信息、权限判断
+├── api/
+│   ├── http.js        Axios 实例：拦截器统一带令牌、统一解析 code
+│   └── index.js       按模块拆分的接口函数
+├── layouts/MainLayout.vue   侧边导航 + 顶栏 + 内容区
+├── views/             9 个页面（登录、驾驶舱、学籍、异动、毕业、预警、我的学籍、关于、403）
+├── components/StudentDetailPanel.vue   档案 + 学分环 + 成绩单 + 异动时间线
+└── utils/             图表（SVG）与格式化工具
+```
+
+接口文档：启动后访问 **http://localhost:8317/doc.html**（Knife4j，7 个分组 / 21 个接口，可在线填参调试）。
