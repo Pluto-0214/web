@@ -1,0 +1,49 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '../stores/user'
+
+/**
+ * 路由表 + 全局守卫。
+ * meta.perm 为空表示无需权限；未登录一律跳登录页；
+ * 已登录但缺少权限码时进入 403 提示页（后端 @PreAuthorize 仍会兜底）。
+ */
+const routes = [
+  { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { layout: 'blank' } },
+  {
+    path: '/',
+    component: () => import('../layouts/MainLayout.vue'),
+    redirect: '/dashboard',
+    children: [
+      { path: 'dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '驾驶舱', sub: '学籍、成绩与毕业审核的总览视图', perm: 'dashboard:view' } },
+      { path: 'students', name: 'students', component: () => import('../views/StudentsView.vue'), meta: { title: '学籍档案', sub: '按学号、班级、学籍状态检索，支持新增与编辑', perm: 'student:view' } },
+      { path: 'changes', name: 'changes', component: () => import('../views/ChangesView.vue'), meta: { title: '异动审批', sub: '休学 / 复学 / 转专业 / 退学，走「提交—审核—归档」状态机', perm: 'change:view' } },
+      { path: 'graduation', name: 'graduation', component: () => import('../views/GraduationView.vue'), meta: { title: '毕业审核', sub: '按培养方案批量预审，输出通过率与未通过原因', perm: 'graduation:audit' } },
+      { path: 'warnings', name: 'warnings', component: () => import('../views/WarningsView.vue'), meta: { title: '学业预警', sub: '成绩预警与学分预警，可一键重新生成', perm: 'warning:view' } },
+      { path: 'mine', name: 'mine', component: () => import('../views/MineView.vue'), meta: { title: '我的学籍', sub: '只能看到自己的档案（数据级权限）', perm: 'student:self' } },
+      { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: '关于 / 代码导览', sub: '技术栈、接口清单与小组分工', perm: null } },
+      { path: 'forbidden', name: 'forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无权限', sub: '', perm: null } }
+    ]
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes
+})
+
+router.beforeEach((to) => {
+  const store = useUserStore()
+  if (to.name === 'login') {
+    return true
+  }
+  if (!store.token) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  const perm = to.meta && to.meta.perm
+  if (perm && !store.has(perm)) {
+    return { name: 'forbidden' }
+  }
+  return true
+})
+
+export default router
