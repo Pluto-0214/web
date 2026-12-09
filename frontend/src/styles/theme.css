@@ -389,6 +389,9 @@ body::before {
 .brand-row .brand-text span { font-size: 10.5px; letter-spacing: 2px; color: var(--ink-3); text-transform: uppercase; }
 
 
-/* 登录页左侧只保留图案与品牌：品牌靠上，留白给装饰 */
-.login-art { justify-content: flex-start; padding-top: 88px; }
-.login-art .brand { margin-top: 0; }
+/* 插画区的英文小注：蓝色块上是浅蓝会看不清，改成白字 + 蓝边保证可读 */
+.login-copy .script {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(20, 60, 140, .55);
+  opacity: .95;
+}

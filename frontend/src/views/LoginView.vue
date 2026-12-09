@@ -1,6 +1,6 @@
 <template>
   <div class="login-screen">
-    <!-- 左侧：只保留装饰图案与品牌标识，文案已去掉 -->
+    <!-- 左侧：插画区（纯 CSS 形状 + 品牌 + 文案） -->
     <div class="login-art">
       <div class="blob blob-main"></div>
       <div class="blob blob-sub"></div>
@@ -17,6 +17,20 @@
           <strong>云橙教务</strong>
           <span>CloudOrange Affairs</span>
         </div>
+      </div>
+
+      <div class="login-copy">
+        <h1>让每一份学籍档案<br />都有清晰的<em>来路与去处</em></h1>
+        <p>
+          从入学建档、学籍异动审批，到学分进度与毕业资格审核——<br />
+          把原来散落在表格和纸质材料里的流程，收进一条可追溯的线上链路。
+        </p>
+        <div class="feature-pills">
+          <span class="sticker"><i class="dot"></i>学籍全生命周期</span>
+          <span class="sticker"><i class="dot"></i>异动审批状态机</span>
+          <span class="sticker"><i class="dot"></i>毕业资格预审</span>
+        </div>
+        <p class="script" style="margin-top: 30px">— To the End of Lands · Route 03 —</p>
       </div>
     </div>
 
