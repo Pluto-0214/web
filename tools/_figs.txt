@@ -1,0 +1,17 @@
+[31] img=True 
+[36] img=True 
+[43] img=True 
+[48] img=True 
+[57] img=True 
+[81] img=False 6.2　原型说明
+[83] img=True 
+[84] img=False 交互约定：所有破坏性操作（删除、驳回、重新生成预警）均二次确认；列表操作后停留在
+[85] img=False 图 6-1  主要页面线框图
+[86] img=True 
+[87] img=False 图 6-2  登录页实际运行截图（Vue 3 + Element Plus）
+[88] img=True 
+[89] img=True 
+[90] img=True 
+[91] img=False 图 6-5  通知中心实际运行截图（异动流转与学业预警推送）
+[92] img=False 图 6-4  成绩录入界面实际运行截图（任课老师视角，只显示学号与分数）
+[93] img=False 图 6-3  驾驶舱实际运行截图（KPI 与四组图表）
