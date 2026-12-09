@@ -18,6 +18,7 @@
           :class="{ active: route.name === item.name }"
         >
           <span>{{ item.meta.title }}</span>
+          <el-badge v-if="item.name === 'notices' && unread" :value="unread" class="nav-badge" />
         </router-link>
       </nav>
 
@@ -45,6 +46,10 @@
         </div>
       </div>
 
+      <div v-if="unread > 0" class="unread-hint" @click="router.push({ name: 'notices' })">
+        你有 {{ unread }} 条新通知，点击查看
+      </div>
+
       <router-view v-slot="{ Component }">
         <component :is="Component" />
       </router-view>
@@ -53,18 +58,21 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { todayText } from '../utils/format'
+import { noticeApi } from '../api'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const route = useRoute()
+const unread = ref(0)
 const router = useRouter()
 const store = useUserStore()
 
 // 从扁平化路由表里挑出「有标题的页面」，再按角色权限过滤、按固定顺序排列
-const NAV_ORDER = ['dashboard', 'students', 'changes', 'graduation', 'warnings', 'users', 'mine']
+const NAV_ORDER = ['dashboard', 'students', 'changes', 'mine-changes', 'graduation', 'warnings',
+  'scores', 'score-board', 'teachers', 'users', 'notices', 'mine']
 const navItems = computed(() =>
   router
     .getRoutes()
@@ -73,6 +81,18 @@ const navItems = computed(() =>
     .sort((a, b) => NAV_ORDER.indexOf(a.name) - NAV_ORDER.indexOf(b.name))
 )
 
+async function loadUnread() {
+  if (!store.has('notice:view')) return
+  try {
+    const res = await noticeApi.my({ page: 1, size: 1 })
+    unread.value = res.unread
+  } catch (e) {
+    /* 通知拉取失败不影响主流程 */
+  }
+}
+
+onMounted(loadUnread)
+
 async function onLogout() {
   await ElMessageBox.confirm('确定要退出登录吗？', '提示', { type: 'warning' })
   store.logout()
@@ -80,3 +100,16 @@ async function onLogout() {
   router.replace({ name: 'login' })
 }
 </script>
+
+<style scoped>
+.nav-badge { margin-left: 6px; }
+.unread-hint {
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #fff4e8;
+  color: #b45309;
+  font-size: 13px;
+  cursor: pointer;
+}
+</style>

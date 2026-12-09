@@ -11,7 +11,9 @@ const USER_KEY = 'co_user'
 export const useUserStore = defineStore('user', {
   state: () => ({
     token: localStorage.getItem(TOKEN_KEY) || '',
-    user: JSON.parse(localStorage.getItem(USER_KEY) || 'null')
+    user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
+    /** 学生 / 教师首次登录必须先改密码再进系统 */
+    mustChangePassword: false
   }),
   getters: {
     roleCode: (s) => (s.user ? s.user.roleCode : ''),
@@ -22,6 +24,7 @@ export const useUserStore = defineStore('user', {
       const data = await http.post('/auth/login', { username, password })
       this.token = data.token
       this.user = data.user
+      this.mustChangePassword = !!data.user.mustChangePassword
       localStorage.setItem(TOKEN_KEY, data.token)
       localStorage.setItem(USER_KEY, JSON.stringify(data.user))
       return data.user
@@ -29,6 +32,7 @@ export const useUserStore = defineStore('user', {
     async fetchMe() {
       const user = await http.get('/auth/me')
       this.user = user
+      this.mustChangePassword = !!user.mustChangePassword
       localStorage.setItem(USER_KEY, JSON.stringify(user))
       return user
     },
@@ -38,8 +42,16 @@ export const useUserStore = defineStore('user', {
     isAffairs() {
       return this.roleCode === 'ADMIN' || this.roleCode === 'AFFAIRS'
     },
+    markPasswordChanged() {
+      this.mustChangePassword = false
+      if (this.user) {
+        this.user.mustChangePassword = false
+        localStorage.setItem(USER_KEY, JSON.stringify(this.user))
+      }
+    },
     logout() {
       this.token = ''
+      this.mustChangePassword = false
       this.user = null
       localStorage.removeItem(TOKEN_KEY)
       localStorage.removeItem(USER_KEY)

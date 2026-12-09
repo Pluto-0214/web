@@ -1,0 +1,165 @@
+<template>
+  <div>
+    <div class="card panel" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+      <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 160px" @change="search">
+        <el-option v-for="(v, k) in statusOptions" :key="k" :label="v" :value="k" />
+      </el-select>
+      <el-button type="primary" @click="search">筛选</el-button>
+      <div style="flex: 1"></div>
+      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档</span>
+      <el-button type="warning" @click="openApply">+ 新建申请</el-button>
+    </div>
+
+    <div class="card panel" style="margin-top: 14px">
+      <el-table :data="rows" v-loading="loading" stripe>
+        <el-table-column label="单号" width="90">
+          <template #default="{ row }">#{{ String(row.id).padStart(3, '0') }}</template>
+        </el-table-column>
+        <el-table-column prop="changeType" label="类型" width="100" />
+        <el-table-column label="状态" width="150">
+          <template #default="{ row }">
+            <el-tag :type="statusType(row.status)" effect="light" round>{{ statusText(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="applyTime" label="申请时间" width="160" />
+        <el-table-column label="辅导员意见" width="150">
+          <template #default="{ row }">{{ dash(row.teacherOpinion) }}</template>
+        </el-table-column>
+        <el-table-column label="教务处意见" width="150">
+          <template #default="{ row }">{{ dash(row.auditOpinion) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="170" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openView(row)">查看</el-button>
+            <el-button v-if="row.status === 'DRAFT'" link @click="submit(row)">提交</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px">
+        <el-pagination
+          v-model:current-page="page.current"
+          :page-size="page.size"
+          :total="page.total"
+          layout="total, prev, pager, next"
+          background
+          @current-change="load"
+        />
+      </div>
+    </div>
+
+    <el-dialog v-model="applyVisible" title="新建异动申请" width="560px">
+      <el-form :model="applyForm" label-width="90px">
+        <el-form-item label="异动类型">
+          <el-radio-group v-model="applyForm.changeType">
+            <el-radio-button v-for="t in changeTypes" :key="t" :label="t">{{ t }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="申请原因">
+          <el-input v-model="applyForm.reason" type="textarea" :rows="4" placeholder="至少 6 个字，说明具体情况" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="applyVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveApply">保存草稿</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="viewVisible" title="申请详情" width="560px">
+      <el-descriptions :column="2" border size="small">
+        <el-descriptions-item label="类型">{{ current?.changeType }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ statusText(current?.status) }}</el-descriptions-item>
+        <el-descriptions-item label="申请时间">{{ current?.applyTime }}</el-descriptions-item>
+        <el-descriptions-item label="归档时间">{{ dash(current?.archiveTime) }}</el-descriptions-item>
+        <el-descriptions-item label="申请原因" :span="2">{{ current?.reason }}</el-descriptions-item>
+        <el-descriptions-item label="辅导员审核" :span="2">
+          {{ dash(current?.teacherAuditor) }} · {{ dash(current?.teacherOpinion) }} · {{ dash(current?.teacherAuditTime) }}
+        </el-descriptions-item>
+        <el-descriptions-item label="教务处终审" :span="2">
+          {{ dash(current?.auditBy) }} · {{ dash(current?.auditOpinion) }} · {{ dash(current?.auditTime) }}
+        </el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { changeApi, metaApi } from '../api'
+import { changeStatusText, dash } from '../utils/format'
+
+const rows = ref([])
+const changeTypes = ref([])
+const loading = ref(false)
+const saving = ref(false)
+const applyVisible = ref(false)
+const viewVisible = ref(false)
+const current = ref(null)
+const query = reactive({ status: null })
+const page = reactive({ current: 1, size: 10, total: 0 })
+const applyForm = reactive({ changeType: '休学', reason: '' })
+
+const statusOptions = {
+  DRAFT: '草稿',
+  PENDING_TEACHER: '待辅导员审核',
+  PENDING_AFFAIRS: '待教务处终审',
+  APPROVED: '已通过',
+  REJECTED: '已驳回',
+  ARCHIVED: '已归档'
+}
+const TYPE = { DRAFT: 'info', PENDING_TEACHER: 'warning', PENDING_AFFAIRS: 'warning', APPROVED: 'success', REJECTED: 'danger', ARCHIVED: 'primary' }
+const statusText = changeStatusText
+const statusType = (s) => TYPE[s] || 'info'
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await changeApi.page({ page: page.current, size: page.size, status: query.status || undefined })
+    rows.value = res.records
+    page.total = res.total
+  } finally {
+    loading.value = false
+  }
+}
+
+function search() {
+  page.current = 1
+  load()
+}
+
+function openApply() {
+  Object.assign(applyForm, { changeType: changeTypes.value[0] || '休学', reason: '' })
+  applyVisible.value = true
+}
+
+async function saveApply() {
+  if ((applyForm.reason || '').trim().length < 6) return ElMessage.warning('申请原因至少 6 个字')
+  saving.value = true
+  try {
+    await changeApi.apply(applyForm)
+    ElMessage.success('已保存为草稿，记得点「提交」进入审批')
+    applyVisible.value = false
+    search()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function submit(row) {
+  await changeApi.submit(row.id)
+  ElMessage.success('已提交，等待辅导员审核')
+  load()
+}
+
+function openView(row) {
+  current.value = row
+  viewVisible.value = true
+}
+
+onMounted(async () => {
+  const m = await metaApi.load()
+  changeTypes.value = m.changeTypes
+  load()
+})
+</script>

@@ -10,7 +10,8 @@ export const STUDENT_STATUS_CLASS = {
 /** 异动状态 → [中文, 标签 class] */
 export const CHANGE_STATUS = {
   DRAFT: ['草稿', 'tag-gray'],
-  PENDING: ['待审核', 'tag-orange'],
+  PENDING_TEACHER: ['待辅导员审核', 'tag-orange'],
+  PENDING_AFFAIRS: ['待教务处终审', 'tag-orange'],
   APPROVED: ['已通过', 'tag-mint'],
   REJECTED: ['已驳回', 'tag-pink'],
   ARCHIVED: ['已归档', 'tag-blue']

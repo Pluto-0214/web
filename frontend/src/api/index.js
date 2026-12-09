@@ -2,7 +2,8 @@ import http from './http'
 
 /** 认证 */
 export const authApi = {
-  me: () => http.get('/auth/me')
+  me: () => http.get('/auth/me'),
+  changePassword: (body) => http.post('/auth/change-password', body)
 }
 
 /** 基础数据（院系/专业/班级/学期/异动类型） */
@@ -26,6 +27,7 @@ export const changeApi = {
   detail: (id) => http.get(`/status-changes/${id}`),
   apply: (body) => http.post('/status-changes', body),
   submit: (id) => http.post(`/status-changes/${id}/submit`),
+  teacherAudit: (id, body) => http.post(`/status-changes/${id}/teacher-audit`, body),
   audit: (id, body) => http.post(`/status-changes/${id}/audit`, body),
   archive: (id) => http.post(`/status-changes/${id}/archive`)
 }
@@ -65,4 +67,27 @@ export const userApi = {
   update: (id, body) => http.put(`/users/${id}`, body),
   resetPassword: (id) => http.post(`/users/${id}/reset-password`),
   unlock: (id) => http.post(`/users/${id}/unlock`)
+}
+
+/** 教师管理（教务 / 管理员） */
+export const teacherApi = {
+  page: (params) => http.get('/teachers/page', { params }),
+  create: (body) => http.post('/teachers', body),
+  toggle: (id) => http.put(`/teachers/${id}/status`),
+  resetPassword: (id) => http.post(`/teachers/${id}/reset-password`)
+}
+
+/** 成绩 */
+export const scoreApi = {
+  courses: () => http.get('/scores/courses'),
+  entry: (courseId) => http.get('/scores/entry', { params: { courseId } }),
+  save: (scoreId, totalScore) => http.post(`/scores/${scoreId}`, { scoreId, totalScore }),
+  page: (params) => http.get('/scores/page', { params })
+}
+
+/** 通知中心 */
+export const noticeApi = {
+  my: (params) => http.get('/notifications/my', { params }),
+  read: (id) => http.post(`/notifications/${id}/read`),
+  readAll: () => http.post('/notifications/read-all')
 }
