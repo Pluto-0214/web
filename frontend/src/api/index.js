@@ -58,3 +58,11 @@ export const exportApi = {
   students: (params) => http.get('/export/students', { params, responseType: 'blob' }),
   graduation: (params) => http.get('/export/graduation', { params, responseType: 'blob' })
 }
+
+/** 用户管理（仅管理员） */
+export const userApi = {
+  page: (params) => http.get('/users/page', { params }),
+  update: (id, body) => http.put(`/users/${id}`, body),
+  resetPassword: (id) => http.post(`/users/${id}/reset-password`),
+  unlock: (id) => http.post(`/users/${id}/unlock`)
+}

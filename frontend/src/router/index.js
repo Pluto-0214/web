@@ -18,6 +18,7 @@ const routes = [
       { path: 'changes', name: 'changes', component: () => import('../views/ChangesView.vue'), meta: { title: '异动审批', sub: '休学 / 复学 / 转专业 / 退学，走「提交—审核—归档」状态机', perm: 'change:view' } },
       { path: 'graduation', name: 'graduation', component: () => import('../views/GraduationView.vue'), meta: { title: '毕业审核', sub: '按培养方案批量预审，输出通过率与未通过原因', perm: 'graduation:audit' } },
       { path: 'warnings', name: 'warnings', component: () => import('../views/WarningsView.vue'), meta: { title: '学业预警', sub: '成绩预警与学分预警，可一键重新生成', perm: 'warning:view' } },
+      { path: 'users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { title: '用户管理', sub: '账号、角色、启停用与密码重置', perm: 'user:manage' } },
       { path: 'mine', name: 'mine', component: () => import('../views/MineView.vue'), meta: { title: '我的学籍', sub: '只能看到自己的档案（数据级权限）', perm: 'student:self' } },
       { path: 'forbidden', name: 'forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无权限', sub: '', perm: null } }
     ]

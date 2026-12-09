@@ -26,6 +26,17 @@ public final class Dtos {
                            String roleName, List<String> permissions) {
     }
 
+    /* ==================== 用户管理 ==================== */
+
+    /** 用户管理列表行（不返回密码） */
+    public record UserRow(Long id, String username, String realName, String roleCode, String roleName,
+                          Integer status, Integer failCount, String lockUntil, String createdAt) {
+    }
+
+    /** 修改角色 / 启停用 */
+    public record UserUpdate(String roleCode, Integer status) {
+    }
+
     /* ==================== 学籍 ==================== */
 
     /** 列表行：把 Student 与外键表的名字摊平，前端表格直接渲染 */

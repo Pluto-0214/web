@@ -1,0 +1,57 @@
+package com.yunorange.edu.web;
+
+import com.yunorange.edu.common.ApiResponse;
+import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+/** 用户与角色管理接口（AUTH-03），仅系统管理员可用。 */
+@RestController
+@RequestMapping("/api/users")
+@Tag(name = "用户管理", description = "账号、角色、启停用、重置密码")
+public class UserController {
+
+    private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "账号分页查询", description = "支持账号/姓名关键字与角色筛选")
+    public ApiResponse<PageResult<Dtos.UserRow>> page(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String roleCode) {
+        return ApiResponse.ok(userService.page(page, size, keyword, roleCode));
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "修改角色或启停用")
+    public ApiResponse<Dtos.UserRow> update(@PathVariable Long id, @RequestBody Dtos.UserUpdate req) {
+        return ApiResponse.ok("已保存", userService.update(id, req));
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "重置密码", description = "重置为初始密码 123456")
+    public ApiResponse<Void> resetPassword(@PathVariable Long id) {
+        userService.resetPassword(id);
+        return ApiResponse.ok("已重置为 123456", null);
+    }
+
+    @PostMapping("/{id}/unlock")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "解除账号锁定")
+    public ApiResponse<Void> unlock(@PathVariable Long id) {
+        userService.unlock(id);
+        return ApiResponse.ok("已解除锁定", null);
+    }
+}

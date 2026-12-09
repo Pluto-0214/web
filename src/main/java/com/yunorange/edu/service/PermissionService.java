@@ -29,10 +29,11 @@ public class PermissionService {
     public static final String CHANGE_AUDIT = "change:audit";
     public static final String GRADUATION_AUDIT = "graduation:audit";
     public static final String WARNING_VIEW = "warning:view";
+    public static final String USER_MANAGE = "user:manage";
 
     private static final Map<String, List<String>> ROLE_PERMISSIONS = Map.of(
             "ADMIN", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW,
-                    CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW),
+                    CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW, USER_MANAGE),
             "AFFAIRS", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW,
                     CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW),
             "TEACHER", List.of(DASHBOARD_VIEW, STUDENT_VIEW, WARNING_VIEW),
