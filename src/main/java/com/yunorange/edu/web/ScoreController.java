@@ -1,0 +1,63 @@
+package com.yunorange.edu.web;
+
+import com.yunorange.edu.common.ApiResponse;
+import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.service.ScoreService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/** 成绩接口：任课老师录分，辅导员/教务查看。 */
+@RestController
+@RequestMapping("/api/scores")
+@Tag(name = "成绩", description = "成绩录入与查询")
+public class ScoreController {
+
+    private final ScoreService scoreService;
+
+    public ScoreController(ScoreService scoreService) {
+        this.scoreService = scoreService;
+    }
+
+    @GetMapping("/courses")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Operation(summary = "任课老师所教课程下拉")
+    public ApiResponse<List<Dtos.Option>> courses() {
+        return ApiResponse.ok(scoreService.myCourses());
+    }
+
+    @GetMapping("/entry")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Operation(summary = "录分表", description = "只返回学号与分数，不含姓名与联系方式")
+    public ApiResponse<List<Dtos.ScoreEntryRow>> entry(@RequestParam Long courseId) {
+        return ApiResponse.ok(service(courseId));
+    }
+
+    private List<Dtos.ScoreEntryRow> service(Long courseId) {
+        return scoreService.entryRows(courseId);
+    }
+
+    @PostMapping("/{scoreId}")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Operation(summary = "保存单条成绩", description = "绩点与是否通过与全系统同一口径重算")
+    public ApiResponse<Dtos.ScoreEntryRow> save(@PathVariable Long scoreId,
+                                                @RequestBody Dtos.ScoreSaveRequest req) {
+        return ApiResponse.ok("已保存", scoreService.saveScore(scoreId, req.totalScore()));
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
+    @Operation(summary = "成绩查询", description = "辅导员只看本班；教务可看全部")
+    public ApiResponse<PageResult<Dtos.ScoreViewRow>> page(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) Long courseId) {
+        return ApiResponse.ok(scoreService.page(page, size, keyword, classId, courseId));
+    }
+}

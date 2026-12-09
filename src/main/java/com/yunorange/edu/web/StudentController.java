@@ -27,7 +27,7 @@ public class StudentController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','TEACHER')")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
     public ApiResponse<PageResult<Dtos.StudentRow>> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -39,7 +39,7 @@ public class StudentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','TEACHER')")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
     public ApiResponse<Dtos.StudentDetail> detail(@PathVariable Long id) {
         return ApiResponse.ok(studentService.detail(id));
     }

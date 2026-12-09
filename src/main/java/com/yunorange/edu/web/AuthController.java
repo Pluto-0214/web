@@ -30,6 +30,13 @@ public class AuthController {
         return ApiResponse.ok("登录成功", authService.login(req, request.getRemoteAddr()));
     }
 
+    /** 修改密码：学生与教师首次登录时用它完成「注册」，也支持后续自助修改 */
+    @PostMapping("/change-password")
+    public ApiResponse<Void> changePassword(@RequestBody Dtos.ChangePasswordRequest req, Authentication auth) {
+        authService.changePassword(auth.getName(), req);
+        return ApiResponse.ok("密码已更新", null);
+    }
+
     /** 当前登录用户：前端刷新页面后用它恢复身份与菜单权限 */
     @GetMapping("/me")
     public ApiResponse<Dtos.UserInfo> me(Authentication auth) {

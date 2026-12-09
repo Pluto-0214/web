@@ -18,12 +18,16 @@ public final class Dtos {
     public record LoginRequest(String username, String password) {
     }
 
-    /** 登录成功返回：令牌 + 用户信息（含前端菜单所需的权限码） */
+    /** 登录成功返回：令牌 + 用户信息（含前端菜单所需的权限码与首登改密标记） */
     public record LoginResponse(String token, UserInfo user) {
     }
 
     public record UserInfo(Long id, String username, String realName, String roleCode,
-                           String roleName, List<String> permissions) {
+                           String roleName, List<String> permissions, Boolean mustChangePassword) {
+    }
+
+    /** 修改密码（首次登录注册 / 后续自助修改） */
+    public record ChangePasswordRequest(String oldPassword, String newPassword) {
     }
 
     /* ==================== 用户管理 ==================== */
@@ -35,6 +39,45 @@ public final class Dtos {
 
     /** 修改角色 / 启停用 */
     public record UserUpdate(String roleCode, Integer status) {
+    }
+
+    /* ==================== 教师 ==================== */
+
+    /** 教师列表行：带所教课程 / 所带班级，便于管理员核对 */
+    public record TeacherRow(Long id, String teacherNo, String name, String gender, String type,
+                             String typeName, String title, String deptName, String phone,
+                             Integer status, String createdAt, List<String> courses, List<String> classes) {
+    }
+
+    /** 新增教师：工号由后端按 142800001 顺延自动生成 */
+    public record TeacherSave(String name, String gender, String type, String title,
+                              Long deptId, String phone) {
+    }
+
+    /* ==================== 成绩录入 ==================== */
+
+    /** 任课老师的录分行：只给学号与分数，不含姓名/班级/联系方式（对应「看不到学生信息」） */
+    public record ScoreEntryRow(Long scoreId, Long courseId, String courseName, String studentNo,
+                                String semester, Double totalScore, Double gradePoint, Integer isPass) {
+    }
+
+    /** 单条成绩保存：传总评，绩点与是否通过与学分口径一致由后端重算 */
+    public record ScoreSaveRequest(Long scoreId, Double totalScore) {
+    }
+
+    /** 辅导员/教务查看成绩：带学生姓名与班级 */
+    public record ScoreViewRow(Long scoreId, String studentNo, String studentName, String className,
+                               String courseNo, String courseName, String semester,
+                               Double totalScore, Double gradePoint, Integer isPass) {
+    }
+
+    /* ==================== 通知 ==================== */
+
+    public record NotificationRow(Long id, String type, String title, String content,
+                                  String refType, Long refId, Integer isRead, String createdAt) {
+    }
+
+    public record NotificationSummary(long unread, List<NotificationRow> records) {
     }
 
     /* ==================== 学籍 ==================== */
@@ -58,7 +101,8 @@ public final class Dtos {
 
     public record StatusChangeRow(Long id, Long studentId, String studentNo, String studentName,
                                   String className, String changeType, String reason, String status,
-                                  String applyTime, String auditBy, String auditOpinion,
+                                  String applyTime, String teacherAuditor, String teacherOpinion,
+                                  String teacherAuditTime, String auditBy, String auditOpinion,
                                   String auditTime, String archiveTime, Integer version) {
     }
 

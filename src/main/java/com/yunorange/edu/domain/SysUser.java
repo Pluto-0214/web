@@ -34,9 +34,17 @@ public class SysUser {
     @Column(name = "real_name", nullable = false, length = 50)
     private String realName;
 
-    /** ADMIN / AFFAIRS / TEACHER / STUDENT */
+    /** ADMIN / AFFAIRS / TEACHER（任课）/ COUNSELOR（辅导员）/ STUDENT */
     @Column(name = "role_code", nullable = false, length = 20)
     private String roleCode;
+
+    /** 1 表示首次登录必须先改密码（学生与教师账号初始为 1，完成注册后置 0） */
+    @Column(name = "must_change_password", nullable = false)
+    private Integer mustChangePassword = 0;
+
+    /** 教师账号关联的 teacher.id，学生/管理员为 null */
+    @Column(name = "teacher_id")
+    private Long teacherId;
 
     /** 1 启用，0 禁用 */
     @Column(nullable = false)

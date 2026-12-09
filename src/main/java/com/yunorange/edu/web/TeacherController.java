@@ -1,0 +1,57 @@
+package com.yunorange.edu.web;
+
+import com.yunorange.edu.common.ApiResponse;
+import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.service.TeacherService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+/** 教师管理接口（教务 / 系统管理员使用）。 */
+@RestController
+@RequestMapping("/api/teachers")
+@Tag(name = "教师管理", description = "教师列表、新增、启停用、重置密码")
+public class TeacherController {
+
+    private final TeacherService teacherService;
+
+    public TeacherController(TeacherService teacherService) {
+        this.teacherService = teacherService;
+    }
+
+    @GetMapping("/page")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "教师分页", description = "type 可选 COURSE（任课老师）/ COUNSELOR（辅导员）")
+    public ApiResponse<PageResult<Dtos.TeacherRow>> page(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String type) {
+        return ApiResponse.ok(teacherService.page(page, size, keyword, type));
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "新增教师", description = "工号按 142800001 起自动顺延，同时创建登录账号")
+    public ApiResponse<Dtos.TeacherRow> create(@RequestBody Dtos.TeacherSave req) {
+        return ApiResponse.ok("已新增教师并生成账号", teacherService.create(req));
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "启用 / 停用教师")
+    public ApiResponse<Void> toggle(@PathVariable Long id) {
+        teacherService.toggleStatus(id);
+        return ApiResponse.ok("状态已切换", null);
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "重置教师密码", description = "重置为 123456，并要求下次登录修改")
+    public ApiResponse<Void> resetPassword(@PathVariable Long id) {
+        teacherService.resetPassword(id);
+        return ApiResponse.ok("已重置为 123456", null);
+    }
+}

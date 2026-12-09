@@ -87,9 +87,7 @@ public class AuthService {
         log.setIp(ip);
         logRepository.save(log);
 
-        Dtos.UserInfo info = new Dtos.UserInfo(user.getId(), user.getUsername(), user.getRealName(),
-                user.getRoleCode(), permissionService.roleName(user.getRoleCode()),
-                permissionService.permissionsOf(user.getRoleCode()));
+        Dtos.UserInfo info = toInfo(user);
         return new Dtos.LoginResponse(token, info);
     }
 
@@ -98,9 +96,38 @@ public class AuthService {
     public Dtos.UserInfo me(String username) {
         SysUser user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BusinessException(401, "登录状态已失效"));
+        return toInfo(user);
+    }
+
+    /** 学生 / 教师首次登录：把初始密码改成自己的密码，完成后清除首登标记 */
+    @Transactional
+    public void changePassword(String username, Dtos.ChangePasswordRequest req) {
+        if (req == null || req.oldPassword() == null || req.newPassword() == null) {
+            throw new BusinessException("请输入原密码与新密码");
+        }
+        if (req.newPassword().trim().length() < 6) {
+            throw new BusinessException("新密码至少 6 位");
+        }
+        if (req.newPassword().trim().equals(req.oldPassword())) {
+            throw new BusinessException("新密码不能与原密码相同");
+        }
+        SysUser user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new BusinessException(401, "登录状态已失效"));
+        if (!passwordEncoder.matches(req.oldPassword(), user.getPassword())) {
+            throw new BusinessException(400, "原密码不正确");
+        }
+        user.setPassword(passwordEncoder.encode(req.newPassword().trim()));
+        user.setMustChangePassword(0);
+        user.setFailCount(0);
+        user.setLockUntil(null);
+        userRepository.save(user);
+    }
+
+    private Dtos.UserInfo toInfo(SysUser user) {
         return new Dtos.UserInfo(user.getId(), user.getUsername(), user.getRealName(),
                 user.getRoleCode(), permissionService.roleName(user.getRoleCode()),
-                permissionService.permissionsOf(user.getRoleCode()));
+                permissionService.permissionsOf(user.getRoleCode()),
+                user.getMustChangePassword() != null && user.getMustChangePassword() == 1);
     }
 
     public String roleOf(String username) {

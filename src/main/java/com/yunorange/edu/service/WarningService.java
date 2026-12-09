@@ -46,13 +46,34 @@ public class WarningService {
     private final ScoreRepository scoreRepository;
     private final StudentRepository studentRepository;
     private final CreditService creditService;
+    private final TeacherService teacherService;
+    private final NotificationService notificationService;
+    private final com.yunorange.edu.repository.SysUserRepository userRepository;
 
     public WarningService(WarningRecordRepository warningRepository, ScoreRepository scoreRepository,
-                          StudentRepository studentRepository, CreditService creditService) {
+                          StudentRepository studentRepository, CreditService creditService,
+                          TeacherService teacherService, NotificationService notificationService,
+                          com.yunorange.edu.repository.SysUserRepository userRepository) {
         this.warningRepository = warningRepository;
         this.scoreRepository = scoreRepository;
         this.studentRepository = studentRepository;
         this.creditService = creditService;
+        this.teacherService = teacherService;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
+    }
+
+    /** 预警落库后同时给学生和辅导员推一条站内通知 */
+    private void notifyWarning(com.yunorange.edu.domain.WarningRecord w) {
+        com.yunorange.edu.domain.Student s = w.getStudent();
+        Long studentUserId = s.getUserId() != null
+                ? s.getUserId()
+                : userRepository.findByUsername(s.getStudentNo())
+                    .map(com.yunorange.edu.domain.SysUser::getId).orElse(null);
+        Long classId = s.getClassInfo() == null ? null : s.getClassInfo().getId();
+        Long counselorUserId = classId == null ? null : teacherService.counselorUserIdOfClass(classId);
+        notificationService.warning(s.getName(), w.getWarningType() + "：" + w.getDetail(), w.getId(),
+                studentUserId, counselorUserId);
     }
 
     /** 生成指定学期的预警，返回新增条数 */
@@ -83,6 +104,7 @@ public class WarningService {
                 w.setWarningType("成绩预警");
                 w.setDetail("该学期有 " + e.getValue() + " 门课程未通过，请及时参加补考或重修");
                 warningRepository.save(w);
+                notifyWarning(w);
                 created++;
             }
         }
@@ -98,6 +120,7 @@ public class WarningService {
                 w.setDetail("已修 " + cs.earnedCredit() + " 学分，方案要求 " + cs.requiredCredit()
                         + " 学分，进度落后 " + CreditService.round2(cs.requiredCredit() - cs.earnedCredit()) + " 学分");
                 warningRepository.save(w);
+                notifyWarning(w);
                 created++;
             }
         }

@@ -47,13 +47,19 @@ public class StudentService {
     private final com.yunorange.edu.repository.ScoreRepository scoreRepository;
     private final com.yunorange.edu.repository.GraduationAuditRepository auditRepository;
     private final com.yunorange.edu.repository.WarningRecordRepository warningRepository;
+    private final CurrentUser currentUser;
+    private final TeacherService teacherService;
+    private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                           StudentStatusChangeRepository changeRepository, CreditService creditService,
                           com.yunorange.edu.repository.SysUserRepository userRepository,
                           com.yunorange.edu.repository.ScoreRepository scoreRepository,
                           com.yunorange.edu.repository.GraduationAuditRepository auditRepository,
-                          com.yunorange.edu.repository.WarningRecordRepository warningRepository) {
+                          com.yunorange.edu.repository.WarningRecordRepository warningRepository,
+                          CurrentUser currentUser,
+                          TeacherService teacherService,
+                          org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
@@ -62,6 +68,41 @@ public class StudentService {
         this.scoreRepository = scoreRepository;
         this.auditRepository = auditRepository;
         this.warningRepository = warningRepository;
+        this.currentUser = currentUser;
+        this.teacherService = teacherService;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    /** 当前登录人的数据范围：辅导员=本班，学生=本人，教务/管理员=全部 */
+    private List<Long> scopeClassIds() {
+        String role = currentUser.role();
+        if (!"COUNSELOR".equals(role)) {
+            return null;
+        }
+        return teacherService.classIdsOfTeacher(currentUser.teacherId());
+    }
+
+    private Long scopeStudentId() {
+        if (!"STUDENT".equals(currentUser.role())) {
+            return null;
+        }
+        return studentRepository.findByUserId(currentUser.id()).map(Student::getId).orElse(-1L);
+    }
+
+    private void checkReadable(Student s) {
+        String role = currentUser.role();
+        if ("STUDENT".equals(role)) {
+            Long own = studentRepository.findByUserId(currentUser.id()).map(Student::getId).orElse(-1L);
+            if (!own.equals(s.getId())) {
+                throw new BusinessException(403, "只能查看自己的学籍档案");
+            }
+        } else if ("COUNSELOR".equals(role)) {
+            List<Long> classes = teacherService.classIdsOfTeacher(currentUser.teacherId());
+            Long classId = s.getClassInfo() == null ? null : s.getClassInfo().getId();
+            if (classId == null || !classes.contains(classId)) {
+                throw new BusinessException(403, "只能查看本班学生的档案");
+            }
+        }
     }
 
     /* ==================== 查询 ==================== */
@@ -72,7 +113,12 @@ public class StudentService {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
-        Page<Student> pageData = studentRepository.findAll(buildSpec(keyword, classId, majorId, status),
+        List<Long> scopeClasses = scopeClassIds();
+        if (scopeClasses != null && scopeClasses.isEmpty()) {
+            return PageResult.of(List.of(), 0, safePage, safeSize);
+        }
+        Page<Student> pageData = studentRepository.findAll(
+                buildSpec(keyword, classId, majorId, status, scopeClasses, scopeStudentId()),
                 PageRequest.of(safePage - 1, safeSize, Sort.by("studentNo")));
 
         Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
@@ -91,7 +137,8 @@ public class StudentService {
      */
     @Transactional(readOnly = true)
     public List<Dtos.StudentRow> listAll(String keyword, Long classId, Long majorId, String status) {
-        List<Student> students = studentRepository.findAll(buildSpec(keyword, classId, majorId, status),
+        List<Student> students = studentRepository.findAll(
+                buildSpec(keyword, classId, majorId, status, scopeClassIds(), scopeStudentId()),
                 Sort.by("studentNo"));
         Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
                 .collect(Collectors.toMap(ClassInfo::getId, c -> c));
@@ -99,7 +146,8 @@ public class StudentService {
     }
 
     /** 分页与导出共用的查询条件 */
-    private Specification<Student> buildSpec(String keyword, Long classId, Long majorId, String status) {
+    private Specification<Student> buildSpec(String keyword, Long classId, Long majorId, String status,
+                                             List<Long> scopeClasses, Long scopeStudent) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (StringUtils.hasText(keyword)) {
@@ -117,6 +165,12 @@ public class StudentService {
             if (StringUtils.hasText(status)) {
                 predicates.add(cb.equal(root.get("status"), status));
             }
+            if (scopeClasses != null) {
+                predicates.add(root.get("classInfo").get("id").in(scopeClasses));
+            }
+            if (scopeStudent != null) {
+                predicates.add(cb.equal(root.get("id"), scopeStudent));
+            }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
     }
@@ -126,6 +180,7 @@ public class StudentService {
     public Dtos.StudentDetail detail(Long id) {
         Student student = studentRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        checkReadable(student);
         ClassInfo clazz = classInfoRepository.findAllWithMajor().stream()
                 .filter(c -> c.getId().equals(student.getClassInfo().getId()))
                 .findFirst()
@@ -163,8 +218,26 @@ public class StudentService {
         }
         Student s = new Student();
         apply(s, req);
+        ClassInfo clazz = classInfoRepository.findById(req.classId()).orElseThrow();
+        openAccount(s);
         studentRepository.save(s);
-        return toRow(s, classInfoRepository.findById(req.classId()).orElseThrow());
+        return toRow(s, clazz);
+    }
+
+    /** 新建学籍时同步开一个登录账号：账号=学号，初始密码 123456，首次登录必须改密完成注册 */
+    private void openAccount(Student s) {
+        if (userRepository.existsByUsername(s.getStudentNo())) {
+            return;
+        }
+        com.yunorange.edu.domain.SysUser u = new com.yunorange.edu.domain.SysUser();
+        u.setUsername(s.getStudentNo());
+        u.setPassword(passwordEncoder.encode("123456"));
+        u.setRealName(s.getName());
+        u.setRoleCode("STUDENT");
+        u.setMustChangePassword(1);
+        u.setStatus(1);
+        userRepository.save(u);
+        s.setUserId(u.getId());
     }
 
     @Transactional
@@ -246,6 +319,8 @@ public class StudentService {
                 st.getClassInfo() == null ? "" : st.getClassInfo().getClassName(),
                 c.getChangeType(), c.getReason(), c.getStatus(),
                 c.getApplyTime() == null ? null : TIME_FMT.format(c.getApplyTime()),
+                c.getTeacherAuditor(), c.getTeacherOpinion(),
+                c.getTeacherAuditTime() == null ? null : TIME_FMT.format(c.getTeacherAuditTime()),
                 c.getAuditBy(), c.getAuditOpinion(),
                 c.getAuditTime() == null ? null : TIME_FMT.format(c.getAuditTime()),
                 c.getArchiveTime() == null ? null : TIME_FMT.format(c.getArchiveTime()),

@@ -2,16 +2,21 @@ package com.yunorange.edu.repository;
 
 import com.yunorange.edu.domain.Score;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 
-public interface ScoreRepository extends JpaRepository<Score, Long> {
+public interface ScoreRepository extends JpaRepository<Score, Long>, JpaSpecificationExecutor<Score> {
 
     @Query("select s from Score s join fetch s.course where s.student.id = ?1 order by s.semester, s.course.courseNo")
     List<Score> findByStudentIdWithCourse(Long studentId);
 
     List<Score> findBySemester(String semester);
+
+    /** 任课老师录分：某门课的全部成绩行（连同学生学号，便于展示） */
+    @Query("select s from Score s join fetch s.student st join fetch s.course c where c.id = ?1 order by st.studentNo")
+    List<Score> findByCourseIdWithStudent(Long courseId);
 
     /** 删除学籍前检查引用 */
     long countByStudent_Id(Long studentId);

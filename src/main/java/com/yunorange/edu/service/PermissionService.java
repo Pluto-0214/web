@@ -8,14 +8,14 @@ import java.util.Map;
 /**
  * 简化版 RBAC：角色 → 权限码。
  *
- * <p>生产项目通常是「用户表 / 角色表 / 权限表 / 用户角色表 / 角色权限表」五张表，
- * 课程项目里角色是固定的 4 类，用一张常量表更直观，也更容易讲清楚。</p>
- *
- * <p>权限码同时用于两处：</p>
+ * <p>角色共 5 类：系统管理员、教务管理员、任课老师、辅导员、学生。
+ * 任课老师与辅导员虽然都是「老师」，但权限差别很大，所以拆成两个角色：</p>
  * <ul>
- *   <li>后端：Controller 上 {@code @PreAuthorize("hasRole('AFFAIRS')")} 做接口级拦截；</li>
- *   <li>前端：登录返回 permissions 数组，菜单和按钮按它显示/隐藏，避免「学生点进教务按钮」的尴尬。</li>
+ *   <li>任课老师：只能录入自己课程的成绩，看不到学生档案与联系方式；</li>
+ *   <li>辅导员：能看本班学生档案与成绩，并审核本班学生的异动申请。</li>
  * </ul>
+ *
+ * <p>权限码同时用于两处：后端 {@code @PreAuthorize} 接口级拦截，前端菜单与按钮显隐。</p>
  */
 @Component
 public class PermissionService {
@@ -26,24 +26,34 @@ public class PermissionService {
     public static final String STUDENT_SELF = "student:self";
     public static final String CHANGE_VIEW = "change:view";
     public static final String CHANGE_APPLY = "change:apply";
+    public static final String CHANGE_TEACHER_AUDIT = "change:teacher_audit";
     public static final String CHANGE_AUDIT = "change:audit";
+    public static final String CHANGE_ARCHIVE = "change:archive";
     public static final String GRADUATION_AUDIT = "graduation:audit";
     public static final String WARNING_VIEW = "warning:view";
     public static final String USER_MANAGE = "user:manage";
+    public static final String TEACHER_MANAGE = "teacher:manage";
+    public static final String SCORE_ENTRY = "score:entry";
+    public static final String SCORE_VIEW = "score:view";
+    public static final String NOTICE_VIEW = "notice:view";
 
     private static final Map<String, List<String>> ROLE_PERMISSIONS = Map.of(
-            "ADMIN", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW,
-                    CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW, USER_MANAGE),
-            "AFFAIRS", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW,
-                    CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW),
-            "TEACHER", List.of(DASHBOARD_VIEW, STUDENT_VIEW, WARNING_VIEW),
-            "STUDENT", List.of(STUDENT_SELF, CHANGE_APPLY)
+            "ADMIN", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW, CHANGE_AUDIT,
+                    CHANGE_ARCHIVE, GRADUATION_AUDIT, WARNING_VIEW, USER_MANAGE, TEACHER_MANAGE,
+                    SCORE_VIEW, NOTICE_VIEW),
+            "AFFAIRS", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW, CHANGE_AUDIT,
+                    CHANGE_ARCHIVE, GRADUATION_AUDIT, WARNING_VIEW, TEACHER_MANAGE, SCORE_VIEW, NOTICE_VIEW),
+            "TEACHER", List.of(SCORE_ENTRY, NOTICE_VIEW),
+            "COUNSELOR", List.of(DASHBOARD_VIEW, STUDENT_VIEW, SCORE_VIEW, CHANGE_VIEW,
+                    CHANGE_TEACHER_AUDIT, WARNING_VIEW, NOTICE_VIEW),
+            "STUDENT", List.of(STUDENT_SELF, CHANGE_APPLY, NOTICE_VIEW)
     );
 
     private static final Map<String, String> ROLE_NAMES = Map.of(
             "ADMIN", "系统管理员",
             "AFFAIRS", "教务管理员",
-            "TEACHER", "教师",
+            "TEACHER", "任课老师",
+            "COUNSELOR", "辅导员",
             "STUDENT", "学生"
     );
 
