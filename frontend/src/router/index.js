@@ -19,7 +19,6 @@ const routes = [
       { path: 'graduation', name: 'graduation', component: () => import('../views/GraduationView.vue'), meta: { title: '毕业审核', sub: '按培养方案批量预审，输出通过率与未通过原因', perm: 'graduation:audit' } },
       { path: 'warnings', name: 'warnings', component: () => import('../views/WarningsView.vue'), meta: { title: '学业预警', sub: '成绩预警与学分预警，可一键重新生成', perm: 'warning:view' } },
       { path: 'mine', name: 'mine', component: () => import('../views/MineView.vue'), meta: { title: '我的学籍', sub: '只能看到自己的档案（数据级权限）', perm: 'student:self' } },
-      { path: 'about', name: 'about', component: () => import('../views/AboutView.vue'), meta: { title: '关于 / 代码导览', sub: '技术栈、接口清单与小组分工', perm: null } },
       { path: 'forbidden', name: 'forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无权限', sub: '', perm: null } }
     ]
   },

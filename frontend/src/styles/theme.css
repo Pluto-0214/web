@@ -373,3 +373,17 @@ body::before {
   .sidebar { position: static; height: auto; }
   .nav { flex-direction: row; overflow-x: auto; }
 }
+
+
+/* ---------------- 简化版登录页（居中卡片，无插画区） ---------------- */
+.login-screen.center {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+.login-screen.center .login-card { max-width: 420px; }
+.brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.brand-row .brand-mark { width: 44px; height: 44px; font-size: 17px; border-radius: 15px; }
+.brand-row .brand-text strong { font-size: 17px; letter-spacing: 1.2px; }
+.brand-row .brand-text span { font-size: 10.5px; letter-spacing: 2px; color: var(--ink-3); text-transform: uppercase; }
