@@ -39,3 +39,6 @@ node_modules/
 # ---------- Python 缓存 ----------
 __pycache__/
 *.pyc
+
+# 构建临时目录
+.tmp-build/
