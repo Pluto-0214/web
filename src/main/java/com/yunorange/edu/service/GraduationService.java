@@ -116,7 +116,24 @@ public class GraduationService {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
-        Specification<GraduationAudit> spec = (root, query, cb) -> {
+        Page<GraduationAudit> data = auditRepository.findAll(buildSpec(result, keyword),
+                PageRequest.of(safePage - 1, safeSize, Sort.by(Sort.Direction.DESC, "auditTime")));
+
+        List<Dtos.GraduationRow> rows = data.getContent().stream().map(this::toRow).toList();
+
+        return PageResult.of(rows, data.getTotalElements(), safePage, safeSize);
+    }
+
+    /** 导出用：当前筛选条件下的全部预审结果，不分页 */
+    @Transactional(readOnly = true)
+    public List<Dtos.GraduationRow> listAll(String result, String keyword) {
+        return auditRepository.findAll(buildSpec(result, keyword),
+                        Sort.by(Sort.Direction.DESC, "auditTime"))
+                .stream().map(this::toRow).toList();
+    }
+
+    private Specification<GraduationAudit> buildSpec(String result, String keyword) {
+        return (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (StringUtils.hasText(result)) {
                 ps.add(cb.equal(root.get("result"), result));
@@ -129,18 +146,15 @@ public class GraduationService {
             }
             return cb.and(ps.toArray(new Predicate[0]));
         };
+    }
 
-        Page<GraduationAudit> data = auditRepository.findAll(spec,
-                PageRequest.of(safePage - 1, safeSize, Sort.by(Sort.Direction.DESC, "auditTime")));
-
-        List<Dtos.GraduationRow> rows = data.getContent().stream().map(a -> new Dtos.GraduationRow(
+    private Dtos.GraduationRow toRow(GraduationAudit a) {
+        return new Dtos.GraduationRow(
                 a.getId(), a.getStudent().getId(), a.getStudent().getStudentNo(), a.getStudent().getName(),
                 a.getPlan().getMajor().getMajorName(), a.getPlan().getGrade(), a.getResult(), a.getFailReason(),
                 a.getTotalCredit() == null ? null : a.getTotalCredit().doubleValue(),
                 a.getGpa() == null ? null : a.getGpa().doubleValue(),
-                a.getAuditTime() == null ? null : TIME_FMT.format(a.getAuditTime()))).toList();
-
-        return PageResult.of(rows, data.getTotalElements(), safePage, safeSize);
+                a.getAuditTime() == null ? null : TIME_FMT.format(a.getAuditTime()));
     }
 
     private static String truncate(String s, int max) {

@@ -77,6 +77,13 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- Excel 导出：Apache POI（生成 .xlsx） -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.2.5</version>
+        </dependency>
+
         <!-- 接口文档：Knife4j（基于 OpenAPI 3），启动后访问 /doc.html 可在线调试 -->
         <dependency>
             <groupId>com.github.xiaoymin</groupId>

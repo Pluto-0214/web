@@ -9,6 +9,7 @@
         <el-option :label="'2024 级'" :value="2024" />
       </el-select>
       <el-button type="warning" :loading="running" @click="batch">批量预审</el-button>
+      <el-button :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <div style="flex: 1"></div>
       <el-select v-model="result" placeholder="全部结论" clearable style="width: 130px" @change="search">
         <el-option label="通过" value="PASS" />
@@ -72,8 +73,9 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { graduationApi, metaApi } from '../api'
+import { exportApi, graduationApi, metaApi } from '../api'
 import { dash } from '../utils/format'
+import { saveBlobResponse } from '../utils/download'
 
 const meta = reactive({ majors: [] })
 const form = reactive({ majorId: 1, grade: 2023 })
@@ -82,6 +84,7 @@ const rows = ref([])
 const loading = ref(false)
 const running = ref(false)
 const page = reactive({ current: 1, size: 10, total: 0 })
+const exporting = ref(false)
 
 async function load() {
   loading.value = true
@@ -107,6 +110,17 @@ async function batch() {
     search()
   } finally {
     running.value = false
+  }
+}
+
+async function exportExcel() {
+  exporting.value = true
+  try {
+    const res = await exportApi.graduation({ result: result.value || undefined })
+    saveBlobResponse(res, '毕业审核结果.xlsx')
+    ElMessage.success('已开始下载')
+  } finally {
+    exporting.value = false
   }
 }
 

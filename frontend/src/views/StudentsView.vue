@@ -11,6 +11,7 @@
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
       <div style="flex: 1"></div>
+      <el-button v-if="store.has('student:edit')" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <el-button v-if="store.has('student:edit')" type="warning" @click="openCreate">+ 新增学籍</el-button>
     </div>
 
@@ -117,9 +118,10 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { metaApi, studentApi } from '../api'
+import { exportApi, metaApi, studentApi } from '../api'
 import { useUserStore } from '../stores/user'
 import { dash } from '../utils/format'
+import { saveBlobResponse } from '../utils/download'
 import StudentDetailPanel from '../components/StudentDetailPanel.vue'
 
 const store = useUserStore()
@@ -128,6 +130,7 @@ const rows = ref([])
 const loading = ref(false)
 const query = reactive({ keyword: '', classId: null, status: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
+const exporting = ref(false)
 
 const STATUS_TYPE = { 在读: 'success', 休学: 'warning', 转专业: 'primary', 退学: 'danger', 毕业: 'info' }
 const statusType = (s) => STATUS_TYPE[s] || 'info'
@@ -216,6 +219,21 @@ async function remove(row) {
   await studentApi.remove(row.id)
   ElMessage.success('已删除')
   load()
+}
+
+async function exportExcel() {
+  exporting.value = true
+  try {
+    const res = await exportApi.students({
+      keyword: query.keyword || undefined,
+      classId: query.classId || undefined,
+      status: query.status || undefined
+    })
+    saveBlobResponse(res, '学籍名册.xlsx')
+    ElMessage.success('已开始下载')
+  } finally {
+    exporting.value = false
+  }
 }
 
 onMounted(async () => {

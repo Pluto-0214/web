@@ -22,6 +22,10 @@ http.interceptors.request.use((config) => {
 
 http.interceptors.response.use(
   (response) => {
+    // 文件下载（responseType: 'blob'）不走 JSON 解析，直接把原始响应交给调用方
+    if (response.config && response.config.responseType === 'blob') {
+      return response
+    }
     const payload = response.data
     if (payload && payload.code === 200) {
       return payload.data

@@ -52,3 +52,9 @@ export const warningApi = {
 export const dashboardApi = {
   summary: () => http.get('/dashboard/summary')
 }
+
+/** 报表导出（返回 blob 响应，由调用方触发下载） */
+export const exportApi = {
+  students: (params) => http.get('/export/students', { params, responseType: 'blob' }),
+  graduation: (params) => http.get('/export/graduation', { params, responseType: 'blob' })
+}

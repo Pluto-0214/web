@@ -72,7 +72,35 @@ public class StudentService {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
-        Specification<Student> spec = (root, query, cb) -> {
+        Page<Student> pageData = studentRepository.findAll(buildSpec(keyword, classId, majorId, status),
+                PageRequest.of(safePage - 1, safeSize, Sort.by("studentNo")));
+
+        Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
+                .collect(Collectors.toMap(ClassInfo::getId, c -> c));
+
+        List<Dtos.StudentRow> rows = pageData.getContent().stream()
+                .map(s -> toRow(s, classMap.get(s.getClassInfo().getId())))
+                .toList();
+
+        return PageResult.of(rows, pageData.getTotalElements(), safePage, safeSize);
+    }
+
+    /**
+     * 导出用：返回「当前筛选条件下的全部记录」，不分页。
+     * 与列表共用同一个 Specification，保证导出内容和页面上看到的一致。
+     */
+    @Transactional(readOnly = true)
+    public List<Dtos.StudentRow> listAll(String keyword, Long classId, Long majorId, String status) {
+        List<Student> students = studentRepository.findAll(buildSpec(keyword, classId, majorId, status),
+                Sort.by("studentNo"));
+        Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
+                .collect(Collectors.toMap(ClassInfo::getId, c -> c));
+        return students.stream().map(s -> toRow(s, classMap.get(s.getClassInfo().getId()))).toList();
+    }
+
+    /** 分页与导出共用的查询条件 */
+    private Specification<Student> buildSpec(String keyword, Long classId, Long majorId, String status) {
+        return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (StringUtils.hasText(keyword)) {
                 String like = "%" + keyword.trim() + "%";
@@ -91,18 +119,6 @@ public class StudentService {
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-
-        Page<Student> pageData = studentRepository.findAll(spec,
-                PageRequest.of(safePage - 1, safeSize, Sort.by("studentNo")));
-
-        Map<Long, ClassInfo> classMap = classInfoRepository.findAllWithMajor().stream()
-                .collect(Collectors.toMap(ClassInfo::getId, c -> c));
-
-        List<Dtos.StudentRow> rows = pageData.getContent().stream()
-                .map(s -> toRow(s, classMap.get(s.getClassInfo().getId())))
-                .toList();
-
-        return PageResult.of(rows, pageData.getTotalElements(), safePage, safeSize);
     }
 
     /** 学籍详情：基本信息 + 异动历史 + 学分进度，三个区域一次返回（对应页面 UI-04） */
