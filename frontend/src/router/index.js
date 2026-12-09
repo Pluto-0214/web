@@ -1,6 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
+/** 当前角色有权限进入的首页：管理员/教师进驾驶舱，学生进「我的学籍」 */
+export function homePath(store) {
+  if (store.has('dashboard:view')) return '/dashboard'
+  if (store.has('student:self')) return '/mine'
+  if (store.has('student:view')) return '/students'
+  if (store.has('warning:view')) return '/warnings'
+  return '/forbidden'
+}
+
 /**
  * 路由表 + 全局守卫。
  * meta.perm 为空表示无需权限；未登录一律跳登录页；
@@ -11,7 +20,8 @@ const routes = [
   {
     path: '/',
     component: () => import('../layouts/MainLayout.vue'),
-    redirect: '/dashboard',
+    // 首页按角色决定：学生没有驾驶舱权限，直接进「我的学籍」
+    redirect: () => homePath(useUserStore()),
     children: [
       { path: 'dashboard', name: 'dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: '驾驶舱', sub: '学籍、成绩与毕业审核的总览视图', perm: 'dashboard:view' } },
       { path: 'students', name: 'students', component: () => import('../views/StudentsView.vue'), meta: { title: '学籍档案', sub: '按学号、班级、学籍状态检索，支持新增与编辑', perm: 'student:view' } },
@@ -23,7 +33,7 @@ const routes = [
       { path: 'forbidden', name: 'forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无权限', sub: '', perm: null } }
     ]
   },
-  { path: '/:pathMatch(.*)*', redirect: '/dashboard' }
+  { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 
 const router = createRouter({
@@ -59,6 +69,10 @@ router.beforeEach(async (to) => {
 
   const perm = to.meta && to.meta.perm
   if (perm && !store.has(perm)) {
+    // 学生直接访问驾驶舱时，回自己的首页而不是报无权限
+    if (to.name === 'dashboard') {
+      return { path: homePath(store) }
+    }
     return { name: 'forbidden' }
   }
   return true

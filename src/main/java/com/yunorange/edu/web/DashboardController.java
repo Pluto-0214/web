@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.yunorange.edu.common.ApiResponse;
 import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.DashboardService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,6 +23,7 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
+    @PreAuthorize("hasAuthority('dashboard:view')")
     public ApiResponse<Dtos.DashboardData> summary() {
         return ApiResponse.ok(dashboardService.summary());
     }

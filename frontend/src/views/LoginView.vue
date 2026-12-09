@@ -58,6 +58,7 @@ import { reactive, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '../stores/user'
+import { homePath } from '../router'
 
 const router = useRouter()
 const route = useRoute()
@@ -75,7 +76,8 @@ async function onSubmit() {
   try {
     await store.login(form.username.trim(), form.password)
     ElMessage.success('登录成功')
-    const redirect = route.query.redirect || '/dashboard'
+    // 学生没有驾驶舱权限，登录后进「我的学籍」；其余角色进驾驶舱
+    const redirect = route.query.redirect || homePath(store)
     router.replace(redirect)
   } finally {
     loading.value = false

@@ -37,7 +37,7 @@ public class PermissionService {
             "AFFAIRS", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW,
                     CHANGE_AUDIT, GRADUATION_AUDIT, WARNING_VIEW),
             "TEACHER", List.of(DASHBOARD_VIEW, STUDENT_VIEW, WARNING_VIEW),
-            "STUDENT", List.of(DASHBOARD_VIEW, STUDENT_SELF, CHANGE_APPLY)
+            "STUDENT", List.of(STUDENT_SELF, CHANGE_APPLY)
     );
 
     private static final Map<String, String> ROLE_NAMES = Map.of(
