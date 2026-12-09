@@ -31,7 +31,12 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {
+/** 本地缓存的用户信息是否可用（含权限码） */
+function profileReady(user) {
+  return Boolean(user && Array.isArray(user.permissions) && user.permissions.length > 0)
+}
+
+router.beforeEach(async (to) => {
   const store = useUserStore()
   if (to.name === 'login') {
     return true
@@ -39,6 +44,19 @@ router.beforeEach((to) => {
   if (!store.token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+
+  // 浏览器可能残留旧版本缓存的用户信息（没有权限码），
+  // 这时先向 /auth/me 拉一次最新资料，再判断能不能进这一页，
+  // 否则会被误判成「无权限」而被弹到 403。
+  if (!profileReady(store.user)) {
+    try {
+      await store.fetchMe()
+    } catch (e) {
+      store.logout()
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+  }
+
   const perm = to.meta && to.meta.perm
   if (perm && !store.has(perm)) {
     return { name: 'forbidden' }
