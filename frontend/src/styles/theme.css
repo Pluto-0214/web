@@ -387,3 +387,8 @@ body::before {
 .brand-row .brand-mark { width: 44px; height: 44px; font-size: 17px; border-radius: 15px; }
 .brand-row .brand-text strong { font-size: 17px; letter-spacing: 1.2px; }
 .brand-row .brand-text span { font-size: 10.5px; letter-spacing: 2px; color: var(--ink-3); text-transform: uppercase; }
+
+
+/* 登录页左侧只保留图案与品牌：品牌靠上，留白给装饰 */
+.login-art { justify-content: flex-start; padding-top: 88px; }
+.login-art .brand { margin-top: 0; }
