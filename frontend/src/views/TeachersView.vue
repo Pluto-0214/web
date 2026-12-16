@@ -39,10 +39,11 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="260" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="toggle(row)">{{ row.status === 1 ? '停用' : '启用' }}</el-button>
             <el-button link @click="reset(row)">重置密码</el-button>
+            <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -156,6 +157,13 @@ async function save() {
 async function toggle(row) {
   await teacherApi.toggle(row.id)
   ElMessage.success(row.status === 1 ? '已停用' : '已启用')
+  load()
+}
+
+async function remove(row) {
+  await ElMessageBox.confirm(`确定删除教师「${row.name}（${row.teacherNo}）」及其登录账号吗？有任课、带班或审批记录的教师会被拒绝。`, '删除教师', { type: 'warning' })
+  await teacherApi.remove(row.id)
+  ElMessage.success('教师及其账号已删除')
   load()
 }
 

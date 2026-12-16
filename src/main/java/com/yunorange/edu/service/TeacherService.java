@@ -44,6 +44,8 @@ public class TeacherService {
     private final DepartmentRepository departmentRepository;
     private final PasswordEncoder passwordEncoder;
     private final ScopeHelper scopeHelper;
+    private final com.yunorange.edu.repository.NotificationRepository notificationRepository;
+    private final com.yunorange.edu.repository.StudentStatusChangeRepository changeRepository;
 
     public TeacherService(TeacherRepository teacherRepository,
                           CourseTeacherRepository courseTeacherRepository,
@@ -52,7 +54,9 @@ public class TeacherService {
                           CourseRepository courseRepository,
                           ClassInfoRepository classInfoRepository,
                           DepartmentRepository departmentRepository,
-                          PasswordEncoder passwordEncoder, ScopeHelper scopeHelper) {
+                          PasswordEncoder passwordEncoder, ScopeHelper scopeHelper,
+                          com.yunorange.edu.repository.NotificationRepository notificationRepository,
+                          com.yunorange.edu.repository.StudentStatusChangeRepository changeRepository) {
         this.teacherRepository = teacherRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.classAdvisorRepository = classAdvisorRepository;
@@ -62,6 +66,8 @@ public class TeacherService {
         this.departmentRepository = departmentRepository;
         this.passwordEncoder = passwordEncoder;
         this.scopeHelper = scopeHelper;
+        this.notificationRepository = notificationRepository;
+        this.changeRepository = changeRepository;
     }
 
     /* ==================== 查询 ==================== */
@@ -165,6 +171,34 @@ public class TeacherService {
             u.setStatus(t.getStatus());
             userRepository.save(u);
         });
+    }
+
+    /**
+     * 删除教师：只有「没有任课、没有带班、也没有审批记录」的教师才能删除，
+     * 否则一律提示改用停用——历史资料要留痕，不能因为删账号就断链。
+     */
+    @Transactional
+    public void delete(Long id) {
+        Teacher t = get(id);
+        if (!courseTeacherRepository.findByTeacherId(id).isEmpty()) {
+            throw new BusinessException(409, "该教师仍担任课程任课老师，不能删除；请先在教师管理里停用，或先改派课程");
+        }
+        if (!classAdvisorRepository.findByTeacherId(id).isEmpty()) {
+            throw new BusinessException(409, "该教师仍是某班辅导员，不能删除；请先停用或更换辅导员");
+        }
+        if (changeRepository.existsByTeacherAuditor(t.getName()) || changeRepository.existsByAuditBy(t.getName())) {
+            throw new BusinessException(409, "该教师已有异动审批记录，不能删除；请使用停用以保留审批留痕");
+        }
+        SysUser account = userRepository.findByTeacherId(id).orElse(null);
+        if (account != null) {
+            notificationRepository.deleteByReceiverUserId(account.getId());
+            notificationRepository.flush();
+        }
+        teacherRepository.delete(t);
+        teacherRepository.flush();
+        if (account != null) {
+            userRepository.delete(account);
+        }
     }
 
     @Transactional

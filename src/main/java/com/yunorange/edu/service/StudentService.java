@@ -53,6 +53,7 @@ public class StudentService {
     private final ScopeHelper scopeHelper;
     private final com.yunorange.edu.repository.StudentArchiveRepository archiveRepository;
     private final FileStorageService fileStorage;
+    private final com.yunorange.edu.repository.NotificationRepository notificationRepository;
 
     public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                           StudentStatusChangeRepository changeRepository, CreditService creditService,
@@ -65,7 +66,8 @@ public class StudentService {
                           org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
                           ScopeHelper scopeHelper,
                           com.yunorange.edu.repository.StudentArchiveRepository archiveRepository,
-                          FileStorageService fileStorage) {
+                          FileStorageService fileStorage,
+                          com.yunorange.edu.repository.NotificationRepository notificationRepository) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
@@ -80,6 +82,7 @@ public class StudentService {
         this.scopeHelper = scopeHelper;
         this.archiveRepository = archiveRepository;
         this.fileStorage = fileStorage;
+        this.notificationRepository = notificationRepository;
     }
 
     /** 当前登录人的数据范围：辅导员=本班，学生=本人，教务/管理员=全部 */
@@ -296,9 +299,29 @@ public class StudentService {
                 + warningRepository.countByStudent_Id(id);
         if (refs > 0) {
             throw new BusinessException(409, "该学生存在成绩/异动/审核/预警记录共 " + refs
-                    + " 条，不能删除；建议把学籍状态置为「退学」保留历史");
+                    + " 条，不能删除；建议把学籍状态置为「退学」保留历史。"
+                    + "只有刚录入、还没有任何业务记录的学生才能删除");
+        }
+        // 没有任何业务记录的学生：连同学号登录账号、归档记录、照片与通知一并清理
+        Long userId = userRepository.findByUsername(s.getStudentNo()).map(u -> u.getId()).orElse(null);
+        List<com.yunorange.edu.domain.StudentArchive> archives =
+                archiveRepository.findByStudentIdOrderByArchivedAtDesc(id);
+        if (!archives.isEmpty()) {
+            archiveRepository.deleteAll(archives);
+            archiveRepository.flush();
+        }
+        if (StringUtils.hasText(s.getPhotoPath())) {
+            fileStorage.delete(s.getPhotoPath());
+        }
+        if (userId != null) {
+            notificationRepository.deleteByReceiverUserId(userId);
+            notificationRepository.flush();
         }
         studentRepository.delete(s);
+        studentRepository.flush();
+        if (userId != null) {
+            userRepository.deleteById(userId);
+        }
     }
 
     /* ==================== 内部方法 ==================== */

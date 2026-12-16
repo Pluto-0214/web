@@ -39,6 +39,14 @@ public class TeacherController {
         return ApiResponse.ok("已新增教师并生成账号", teacherService.create(req));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "删除教师", description = "仅允许无任课、无带班、无审批记录的教师；否则请用停用")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        teacherService.delete(id);
+        return ApiResponse.ok("教师及其账号已删除", null);
+    }
+
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
     @Operation(summary = "启用 / 停用教师")

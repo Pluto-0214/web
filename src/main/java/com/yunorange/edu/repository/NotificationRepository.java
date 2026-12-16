@@ -15,4 +15,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countByReceiverUserIdAndIsRead(Long receiverUserId, Integer isRead);
 
     java.util.Optional<Notification> findByIdAndReceiverUserId(Long id, Long receiverUserId);
+
+    /** 删除账号时一并清掉它的站内通知 */
+    void deleteByReceiverUserId(Long receiverUserId);
 }

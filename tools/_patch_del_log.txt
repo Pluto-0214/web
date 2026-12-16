@@ -1,0 +1,16 @@
+ok: NotificationRepository delete
+ok: StudentStatusChangeRepository refs
+ok: StudentService 字段
+ok: StudentService 构造
+ok: StudentService 赋值
+ok: StudentService 删除清理
+ok: TeacherService 字段
+ok: TeacherService 构造
+ok: TeacherService 赋值
+ok: TeacherService delete
+ok: TeacherController delete
+ok: OpLog 删除教师
+ok: api teacher remove
+ok: TeachersView 删除按钮
+ok: TeachersView remove 函数
+ok: TeachersView 列宽

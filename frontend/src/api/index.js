@@ -90,6 +90,7 @@ export const teacherApi = {
   page: (params) => http.get('/teachers/page', { params }),
   create: (body) => http.post('/teachers', body),
   toggle: (id) => http.put(`/teachers/${id}/status`),
+  remove: (id) => http.delete(`/teachers/${id}`),
   resetPassword: (id) => http.post(`/teachers/${id}/reset-password`)
 }
 

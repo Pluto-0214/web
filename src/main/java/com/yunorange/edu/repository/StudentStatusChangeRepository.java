@@ -21,4 +21,9 @@ public interface StudentStatusChangeRepository
 
     /** 判断某个学生是否已有「在途」单据（DRAFT 或 PENDING），用于阻止重复申请 */
     boolean existsByStudent_IdAndStatusIn(Long studentId, List<String> statuses);
+
+    /** 删除教师前的引用检查：是否作为辅导员/教务审核人出现在异动记录里 */
+    boolean existsByTeacherAuditor(String teacherAuditor);
+
+    boolean existsByAuditBy(String auditBy);
 }
