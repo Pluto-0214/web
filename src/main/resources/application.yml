@@ -45,6 +45,9 @@ app:
     secret: yunorange-edu-affairs-2026-demo-secret-key-please-change-me
     ttl-hours: 8
   # 密码策略（第 1 批）
+  upload:
+    # 附件与照片的本地存储目录（相对项目根目录）
+    dir: uploads
   security:
     # 总开关：true 时首登必须改密、密码过期也要改
     force-change-on-first-login: true

@@ -42,3 +42,6 @@ __pycache__/
 
 # 构建临时目录
 .tmp-build/
+
+# 上传的附件与照片
+uploads/

@@ -1,0 +1,15 @@
+ok: Student 字段
+ok: Dtos StudentRow 扩展
+ok: Dtos StudentDetail
+ok: Dtos StudentSaveRequest
+ok: StudentService 字段
+ok: StudentService 构造
+ok: StudentService 赋值
+ok: StudentService detail
+ok: StudentService apply
+ok: StudentService toRow 脱敏+归档+照片
+ok: StudentService update 只读
+ok: StudentService validate
+ok: StudentController photo/archive
+ok: ImportService StudentSaveRequest
+ok: application.yml upload

@@ -126,6 +126,15 @@
           {{ dash(current?.auditBy) }} · {{ dash(current?.auditOpinion) }} · {{ dash(current?.auditTime) }}
         </el-descriptions-item>
       </el-descriptions>
+      <div style="margin-top: 14px">
+        <b>证明材料</b>
+        <el-empty v-if="!attachments.length" description="该申请没有上传附件" :image-size="40" />
+        <div v-for="a in attachments" :key="a.id" style="display: flex; align-items: center; gap: 10px; padding: 4px 0">
+          <span>{{ a.fileName }}</span>
+          <span class="tiny">{{ (a.fileSize / 1024).toFixed(0) }} KB · {{ a.uploadedBy }} · {{ a.uploadedAt }}</span>
+          <el-button link type="primary" @click="downloadAttach(a)">下载</el-button>
+        </div>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -133,7 +142,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { changeApi, metaApi } from '../api'
+import { attachmentApi, changeApi, metaApi } from '../api'
+import { saveBlobResponse } from '../utils/download'
 import { useUserStore } from '../stores/user'
 import { changeStatusText, dash } from '../utils/format'
 
@@ -161,6 +171,12 @@ const auditRole = ref('teacher')
 const auditForm = reactive({ result: 'APPROVED', opinion: '' })
 const viewVisible = ref(false)
 const current = ref(null)
+const attachments = ref([])
+
+async function downloadAttach(a) {
+  const res = await attachmentApi.download(a.id)
+  saveBlobResponse(res, a.fileName)
+}
 
 async function load() {
   loading.value = true
@@ -219,6 +235,8 @@ async function archive(row) {
 
 function openView(row) {
   current.value = row
+  attachments.value = []
+  attachmentApi.list(row.id).then((list) => { attachments.value = list }).catch(() => {})
   viewVisible.value = true
 }
 

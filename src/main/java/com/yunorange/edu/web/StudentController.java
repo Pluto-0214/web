@@ -5,6 +5,7 @@ import com.yunorange.edu.common.PageResult;
 import com.yunorange.edu.dto.Dtos;
 import com.yunorange.edu.service.StudentService;
 import org.springframework.security.access.prepost.PreAuthorize;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,6 +46,40 @@ public class StudentController {
     }
 
     /** 学生查看自己的档案：不需要权限码，只认令牌身份 */
+    @PostMapping("/{id}/photo")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "上传学生照片", description = "jpg/png，≤2MB")
+    public ApiResponse<Void> uploadPhoto(@PathVariable Long id,
+                                        @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
+        studentService.uploadPhoto(id, file);
+        return ApiResponse.ok("照片已上传", null);
+    }
+
+    @GetMapping("/{id}/photo")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR','STUDENT')")
+    @Operation(summary = "查看学生照片")
+    public org.springframework.http.ResponseEntity<byte[]> photo(@PathVariable Long id) {
+        Dtos.PhotoFile f = studentService.photo(id);
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(f.contentType()))
+                .body(f.bytes());
+    }
+
+    @PostMapping("/{id}/archive")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "毕业/退学归档", description = "毕业需先通过预审；退学要求学籍状态为退学；归档后学籍只读")
+    public ApiResponse<Dtos.StudentArchiveRow> archive(@PathVariable Long id,
+                                                       @RequestBody Dtos.StudentArchiveRequest req) {
+        return ApiResponse.ok("已归档", studentService.archive(id, req));
+    }
+
+    @GetMapping("/{id}/archives")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "归档记录")
+    public ApiResponse<java.util.List<Dtos.StudentArchiveRow>> archives(@PathVariable Long id) {
+        return ApiResponse.ok(studentService.archives(id));
+    }
+
     @GetMapping("/me")
     public ApiResponse<Dtos.StudentDetail> me(org.springframework.security.core.Authentication auth) {
         return ApiResponse.ok(studentService.detailByUsername(auth.getName()));

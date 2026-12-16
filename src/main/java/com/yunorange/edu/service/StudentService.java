@@ -51,6 +51,8 @@ public class StudentService {
     private final TeacherService teacherService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
     private final ScopeHelper scopeHelper;
+    private final com.yunorange.edu.repository.StudentArchiveRepository archiveRepository;
+    private final FileStorageService fileStorage;
 
     public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                           StudentStatusChangeRepository changeRepository, CreditService creditService,
@@ -61,7 +63,9 @@ public class StudentService {
                           CurrentUser currentUser,
                           TeacherService teacherService,
                           org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
-                          ScopeHelper scopeHelper) {
+                          ScopeHelper scopeHelper,
+                          com.yunorange.edu.repository.StudentArchiveRepository archiveRepository,
+                          FileStorageService fileStorage) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
@@ -74,6 +78,8 @@ public class StudentService {
         this.teacherService = teacherService;
         this.passwordEncoder = passwordEncoder;
         this.scopeHelper = scopeHelper;
+        this.archiveRepository = archiveRepository;
+        this.fileStorage = fileStorage;
     }
 
     /** 当前登录人的数据范围：辅导员=本班，学生=本人，教务/管理员=全部 */
@@ -207,7 +213,9 @@ public class StudentService {
                 .map(this::toChangeRow)
                 .toList();
         Dtos.CreditSummary credit = creditService.summary(id);
-        return new Dtos.StudentDetail(base, changes, credit);
+        List<Dtos.StudentArchiveRow> archives = archiveRepository.findByStudentIdOrderByArchivedAtDesc(id)
+                .stream().map(this::toArchiveRow).toList();
+        return new Dtos.StudentDetail(base, changes, credit, archives);
     }
 
     /**
@@ -261,6 +269,9 @@ public class StudentService {
         validate(req);
         Student s = studentRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        if (s.getArchived() != null && s.getArchived() == 1) {
+            throw new BusinessException(409, "该学生已归档，学籍为只读，不能修改");
+        }
         // 学号唯一性校验要排除自己，否则「不改学号直接保存」也会报冲突
         studentRepository.findByStudentNo(req.studentNo().trim())
                 .filter(other -> !other.getId().equals(id))
@@ -305,6 +316,9 @@ public class StudentService {
         if (req.gender() == null || !List.of("男", "女").contains(req.gender())) {
             throw new BusinessException("性别只能为男或女");
         }
+        if (StringUtils.hasText(req.idCard()) && !req.idCard().trim().matches("\\d{17}[\\dXx]")) {
+            throw new BusinessException("身份证号格式不正确（18 位）");
+        }
     }
 
     private void apply(Student s, Dtos.StudentSaveRequest req) {
@@ -316,6 +330,10 @@ public class StudentService {
         s.setClassInfo(clazz);
         s.setEnrollYear(req.enrollYear() == null ? clazz.getGrade() : req.enrollYear());
         s.setStatus(StringUtils.hasText(req.status()) ? req.status() : "在读");
+        s.setIdCard(req.idCard());
+        s.setAddress(req.address());
+        s.setGuardianName(req.guardianName());
+        s.setGuardianPhone(req.guardianPhone());
         s.setPhone(req.phone());
         s.setEmail(req.email());
     }
@@ -325,8 +343,123 @@ public class StudentService {
         String majorName = clazz == null ? "" : clazz.getMajor().getMajorName();
         String deptName = clazz == null ? "" : clazz.getMajor().getDept().getDeptName();
         Long classId = clazz == null ? null : clazz.getId();
+        // 脱敏：管理员与学生本人看明文；辅导员与教务看脱敏值
+        String role = currentUser.role();
+        // 管理员/教务需要维护档案，看明文；本人看自己的明文；辅导员只读，看脱敏值
+        boolean full = "ADMIN".equals(role) || "AFFAIRS".equals(role) || ("STUDENT".equals(role) && isSelf(s));
+        String idCard = full ? s.getIdCard() : maskIdCard(s.getIdCard());
+        String phone = full ? s.getPhone() : maskPhone(s.getPhone());
+        String email = full ? s.getEmail() : maskEmail(s.getEmail());
+        String address = full ? s.getAddress() : maskAddress(s.getAddress());
+        String guardianPhone = full ? s.getGuardianPhone() : maskPhone(s.getGuardianPhone());
+        String photoUrl = StringUtils.hasText(s.getPhotoPath()) ? "/api/students/" + s.getId() + "/photo" : null;
         return new Dtos.StudentRow(s.getId(), s.getStudentNo(), s.getName(), s.getGender(), classId,
-                className, majorName, deptName, s.getEnrollYear(), s.getStatus(), s.getPhone(), s.getEmail());
+                className, majorName, deptName, s.getEnrollYear(), s.getStatus(), phone, email,
+                idCard, address, s.getGuardianName(), guardianPhone, photoUrl,
+                s.getArchived() == null ? 0 : s.getArchived());
+    }
+
+    private boolean isSelf(Student s) {
+        Long own = studentRepository.findByUserId(currentUser.id()).map(Student::getId).orElse(null);
+        return own != null && own.equals(s.getId());
+    }
+
+    private static String maskIdCard(String v) {
+        if (!StringUtils.hasText(v)) return v;
+        if (v.length() <= 7) return "****";
+        return v.substring(0, 3) + "***********" + v.substring(v.length() - 4);
+    }
+
+    private static String maskPhone(String v) {
+        if (!StringUtils.hasText(v)) return v;
+        if (v.length() < 7) return "****";
+        return v.substring(0, 3) + "****" + v.substring(v.length() - 4);
+    }
+
+    private static String maskEmail(String v) {
+        if (!StringUtils.hasText(v)) return v;
+        int at = v.indexOf('@');
+        if (at <= 1) return "***" + (at >= 0 ? v.substring(at) : "");
+        return v.substring(0, 2) + "***" + v.substring(at);
+    }
+
+    private static String maskAddress(String v) {
+        if (!StringUtils.hasText(v)) return v;
+        return v.length() <= 6 ? v.substring(0, Math.min(2, v.length())) + "***" : v.substring(0, 6) + "****";
+    }
+
+    private Dtos.StudentArchiveRow toArchiveRow(com.yunorange.edu.domain.StudentArchive a) {
+        return new Dtos.StudentArchiveRow(a.getId(), a.getArchiveType(), a.getReason(), a.getArchivedBy(),
+                a.getArchivedAt() == null ? null : TIME_FMT.format(a.getArchivedAt()));
+    }
+
+    /** 毕业 / 退学归档：写入归档记录并把学籍置为只读 */
+    @Transactional
+    public Dtos.StudentArchiveRow archive(Long id, Dtos.StudentArchiveRequest req) {
+        Student s = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        if (s.getArchived() != null && s.getArchived() == 1) {
+            throw new BusinessException(409, "该学生已归档，不可重复办理");
+        }
+        String type = req == null ? null : req.archiveType();
+        if (!"毕业".equals(type) && !"退学".equals(type)) {
+            throw new BusinessException("归档类型只能是「毕业」或「退学」");
+        }
+        if ("毕业".equals(type)) {
+            boolean pass = auditRepository.findByStudent_IdOrderByAuditTimeDesc(id).stream()
+                    .anyMatch(a -> "PASS".equals(a.getResult()));
+            if (!pass) {
+                throw new BusinessException(409, "该学生尚未通过毕业预审，不能办理毕业归档");
+            }
+        }
+        if ("退学".equals(type) && !"退学".equals(s.getStatus())) {
+            throw new BusinessException(409, "该学生当前学籍状态不是「退学」，请先通过异动审批办理退学");
+        }
+        s.setStatus(type);
+        s.setArchived(1);
+        s.setArchivedAt(java.time.LocalDateTime.now());
+        studentRepository.save(s);
+        com.yunorange.edu.domain.StudentArchive a = new com.yunorange.edu.domain.StudentArchive();
+        a.setStudentId(id);
+        a.setArchiveType(type);
+        a.setReason(StringUtils.hasText(req.reason()) ? req.reason().trim() : type + "归档");
+        a.setArchivedBy(currentUser.get().getRealName());
+        archiveRepository.save(a);
+        return toArchiveRow(a);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.StudentArchiveRow> archives(Long id) {
+        return archiveRepository.findByStudentIdOrderByArchivedAtDesc(id).stream().map(this::toArchiveRow).toList();
+    }
+
+    /** 上传学生照片（jpg/png，≤2MB） */
+    @Transactional
+    public void uploadPhoto(Long id, org.springframework.web.multipart.MultipartFile file) {
+        Student s = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        if (s.getArchived() != null && s.getArchived() == 1) {
+            throw new BusinessException(409, "已归档学生不可修改");
+        }
+        String relative = fileStorage.store(file, "photos", List.of("jpg", "jpeg", "png"), 2L * 1024 * 1024);
+        String old = s.getPhotoPath();
+        s.setPhotoPath(relative);
+        studentRepository.save(s);
+        if (StringUtils.hasText(old) && !old.equals(relative)) {
+            fileStorage.delete(old);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public Dtos.PhotoFile photo(Long id) {
+        Student s = studentRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("学生不存在：" + id));
+        checkReadable(s);
+        if (!StringUtils.hasText(s.getPhotoPath())) {
+            throw new BusinessException(404, "该学生未上传照片");
+        }
+        String type = s.getPhotoPath().toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg";
+        return new Dtos.PhotoFile(type, fileStorage.read(s.getPhotoPath()));
     }
 
     private Dtos.StatusChangeRow toChangeRow(StudentStatusChange c) {

@@ -126,16 +126,37 @@ public final class Dtos {
     /** 列表行：把 Student 与外键表的名字摊平，前端表格直接渲染 */
     public record StudentRow(Long id, String studentNo, String name, String gender,
                              Long classId, String className, String majorName, String deptName,
-                             Integer enrollYear, String status, String phone, String email) {
+                             Integer enrollYear, String status, String phone, String email,
+                             String idCard, String address, String guardianName, String guardianPhone,
+                             String photoUrl, Integer archived) {
+    }
+
+    /** 学生归档记录 */
+    public record StudentArchiveRow(Long id, String archiveType, String reason, String archivedBy,
+                                    String archivedAt) {
+    }
+
+    public record StudentArchiveRequest(String archiveType, String reason) {
+    }
+
+    /** 附件行 */
+    public record AttachmentRow(Long id, String fileName, Long fileSize, String contentType,
+                                String uploadedBy, String uploadedAt) {
+    }
+
+    /** 照片文件 */
+    public record PhotoFile(String contentType, byte[] bytes) {
     }
 
     /** 学籍详情：基本信息 + 异动历史 + 学分进度 */
-    public record StudentDetail(StudentRow base, List<StatusChangeRow> changes, CreditSummary credit) {
+    public record StudentDetail(StudentRow base, List<StatusChangeRow> changes, CreditSummary credit,
+                                List<StudentArchiveRow> archives) {
     }
 
     /** 新增/修改学籍的请求体 */
     public record StudentSaveRequest(String studentNo, String name, String gender, Long classId,
-                                     Integer enrollYear, String status, String phone, String email) {
+                                     Integer enrollYear, String status, String phone, String email,
+                                     String idCard, String address, String guardianName, String guardianPhone) {
     }
 
     /* ==================== 学籍异动 ==================== */

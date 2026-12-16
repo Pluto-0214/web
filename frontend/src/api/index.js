@@ -18,7 +18,14 @@ export const studentApi = {
   mine: () => http.get('/students/me'),
   create: (body) => http.post('/students', body),
   update: (id, body) => http.put(`/students/${id}`, body),
-  remove: (id) => http.delete(`/students/${id}`)
+  remove: (id) => http.delete(`/students/${id}`),
+  uploadPhoto: (id, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return http.post(`/students/${id}/photo`, fd)
+  },
+  archive: (id, body) => http.post(`/students/${id}/archive`, body),
+  archives: (id) => http.get(`/students/${id}/archives`)
 }
 
 /** 学籍异动 */
@@ -142,4 +149,16 @@ export const roleApi = {
 export const approvalApi = {
   stages: () => http.get('/approval/stages'),
   save: (rows) => http.put('/approval/stages', rows)
+}
+
+/** 异动附件 */
+export const attachmentApi = {
+  list: (changeId) => http.get(`/attachments/${changeId}`),
+  upload: (changeId, file) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return http.post(`/attachments/${changeId}`, fd)
+  },
+  remove: (id) => http.delete(`/attachments/${id}`),
+  download: (id) => http.get(`/attachments/download/${id}`, { responseType: 'blob' })
 }

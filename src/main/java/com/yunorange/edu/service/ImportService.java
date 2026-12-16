@@ -125,7 +125,8 @@ public class ImportService {
                     Dtos.StudentSaveRequest req = new Dtos.StudentSaveRequest(no, name, gender, classId,
                             year, StringUtils.hasText(status) ? status : "在读",
                             StringUtils.hasText(phone) ? phone : null,
-                            StringUtils.hasText(email) ? email : null);
+                            StringUtils.hasText(email) ? email : null,
+                            null, null, null, null);
                     studentService.create(req);
                     success++;
                 } catch (Exception e) {

@@ -47,11 +47,15 @@
         <el-table-column label="联系电话" width="140">
           <template #default="{ row }">{{ dash(row.phone) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row.id)">详情</el-button>
             <el-button v-if="store.has('student:edit')" link @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="store.has('student:edit')" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="store.has('student:edit') && row.archived !== 1" link type="warning" @click="openArchive(row)">归档</el-button>
+            <el-tooltip v-if="row.archived === 1" content="已归档，只读" placement="top">
+              <el-tag type="info" size="small">已归档</el-tag>
+            </el-tooltip>
+            <el-button v-if="store.has('student:edit') && row.archived !== 1" link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -78,7 +82,26 @@
     <!-- 新增 / 编辑 -->
     <ImportDialog v-model="importVisible" type="students" @done="load" />
 
-    <el-dialog v-model="formVisible" :title="form.id ? '编辑学籍' : '新增学籍'" width="620px">
+    <el-dialog v-model="archiveVisible" title="办理归档" width="480px">
+      <el-alert type="warning" :closable="false" title="归档后学籍为只读，不能再修改或删除" style="margin-bottom: 12px" />
+      <el-form label-width="90px">
+        <el-form-item label="归档类型">
+          <el-radio-group v-model="archiveForm.archiveType">
+            <el-radio-button label="毕业">毕业（需先通过毕业预审）</el-radio-button>
+            <el-radio-button label="退学">退学</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="说明">
+          <el-input v-model="archiveForm.reason" type="textarea" :rows="2" placeholder="归档原因或备注（可留空）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="archiveVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="confirmArchive">确认归档</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="formVisible" :title="form.id ? '编辑学籍' : '新增学籍'" width="680px">
       <el-form :model="form" label-width="90px">
         <el-row :gutter="14">
           <el-col :span="12"><el-form-item label="学号"><el-input v-model="form.studentNo" /></el-form-item></el-col>
@@ -108,7 +131,19 @@
           </el-col>
           <el-col :span="12"><el-form-item label="联系电话"><el-input v-model="form.phone" /></el-form-item></el-col>
           <el-col :span="12"><el-form-item label="邮箱"><el-input v-model="form.email" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="身份证号"><el-input v-model="form.idCard" placeholder="18 位，可留空" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="家庭住址"><el-input v-model="form.address" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="监护人"><el-input v-model="form.guardianName" /></el-form-item></el-col>
+          <el-col :span="12"><el-form-item label="监护人电话"><el-input v-model="form.guardianPhone" /></el-form-item></el-col>
         </el-row>
+        <el-form-item v-if="form.id" label="照片">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <img v-if="form.photoUrl" :src="form.photoUrl" alt="照片" style="width: 72px; height: 96px; object-fit: cover; border-radius: 8px" />
+            <span v-else class="tiny">未上传</span>
+            <input type="file" accept="image/png,image/jpeg" @change="uploadPhoto" />
+            <span class="tiny">jpg / png，≤2MB</span>
+          </div>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="formVisible = false">取消</el-button>
@@ -144,7 +179,9 @@ const detailVisible = ref(false)
 const detail = ref(null)
 const formVisible = ref(false)
 const saving = ref(false)
-const form = reactive({ id: null, studentNo: '', name: '', gender: '男', classId: null, enrollYear: 2024, status: '在读', phone: '', email: '' })
+const form = reactive({ id: null, studentNo: '', name: '', gender: '男', classId: null, enrollYear: 2024, status: '在读', phone: '', email: '', idCard: '', address: '', guardianName: '', guardianPhone: '', photoUrl: null })
+const archiveVisible = ref(false)
+const archiveForm = reactive({ archiveType: '毕业', reason: '', studentId: null })
 
 async function load() {
   loading.value = true
@@ -181,7 +218,7 @@ async function openDetail(id) {
 }
 
 function openCreate() {
-  Object.assign(form, { id: null, studentNo: '', name: '', gender: '男', classId: null, enrollYear: 2024, status: '在读', phone: '', email: '' })
+  Object.assign(form, { id: null, studentNo: '', name: '', gender: '男', classId: null, enrollYear: 2024, status: '在读', phone: '', email: '', idCard: '', address: '', guardianName: '', guardianPhone: '', photoUrl: null })
   formVisible.value = true
 }
 
@@ -195,7 +232,12 @@ function openEdit(row) {
     enrollYear: row.enrollYear,
     status: row.status,
     phone: row.phone,
-    email: row.email
+    email: row.email,
+    idCard: row.idCard || '',
+    address: row.address || '',
+    guardianName: row.guardianName || '',
+    guardianPhone: row.guardianPhone || '',
+    photoUrl: row.photoUrl || null
   })
   formVisible.value = true
 }
@@ -209,10 +251,40 @@ async function save() {
   try {
     const payload = { ...form }
     delete payload.id
+    delete payload.photoUrl
     if (form.id) await studentApi.update(form.id, payload)
     else await studentApi.create(payload)
     ElMessage.success(form.id ? '已保存修改' : '新增学籍成功')
     formVisible.value = false
+    load()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function uploadPhoto(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  await studentApi.uploadPhoto(form.id, file)
+  ElMessage.success('照片已上传')
+  const d = await studentApi.detail(form.id)
+  form.photoUrl = d.base.photoUrl
+  e.target.value = ''
+}
+
+function openArchive(row) {
+  archiveForm.studentId = row.id
+  archiveForm.archiveType = row.status === '退学' ? '退学' : '毕业'
+  archiveForm.reason = ''
+  archiveVisible.value = true
+}
+
+async function confirmArchive() {
+  saving.value = true
+  try {
+    await studentApi.archive(archiveForm.studentId, { archiveType: archiveForm.archiveType, reason: archiveForm.reason })
+    ElMessage.success('已归档，学籍转为只读')
+    archiveVisible.value = false
     load()
   } finally {
     saving.value = false

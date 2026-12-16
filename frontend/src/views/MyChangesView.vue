@@ -81,6 +81,21 @@
           {{ dash(current?.auditBy) }} · {{ dash(current?.auditOpinion) }} · {{ dash(current?.auditTime) }}
         </el-descriptions-item>
       </el-descriptions>
+      <div style="margin-top: 14px">
+        <div style="display: flex; align-items: center; margin-bottom: 8px">
+          <b>证明材料</b>
+          <span class="tiny" style="margin-left: 10px">pdf/jpg/png/doc/docx，单个不超过 5MB</span>
+          <input v-if="current && current.status !== 'ARCHIVED'" type="file" style="margin-left: auto"
+                 accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" @change="uploadAttach" />
+        </div>
+        <el-empty v-if="!attachments.length" description="还没有上传附件" :image-size="40" />
+        <div v-for="a in attachments" :key="a.id" style="display: flex; align-items: center; gap: 10px; padding: 4px 0">
+          <span>{{ a.fileName }}</span>
+          <span class="tiny">{{ (a.fileSize / 1024).toFixed(0) }} KB</span>
+          <el-button link type="primary" @click="downloadAttach(a)">下载</el-button>
+          <el-button v-if="current?.status === 'DRAFT'" link type="danger" @click="removeAttach(a)">删除</el-button>
+        </div>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -88,7 +103,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { changeApi, metaApi } from '../api'
+import { attachmentApi, changeApi, metaApi } from '../api'
+import { saveBlobResponse } from '../utils/download'
 import { changeStatusText, dash } from '../utils/format'
 
 const rows = ref([])
@@ -98,6 +114,32 @@ const saving = ref(false)
 const applyVisible = ref(false)
 const viewVisible = ref(false)
 const current = ref(null)
+const attachments = ref([])
+
+async function loadAttach(id) {
+  attachments.value = await attachmentApi.list(id)
+}
+
+async function uploadAttach(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  await attachmentApi.upload(current.value.id, file)
+  ElMessage.success('附件已上传')
+  e.target.value = ''
+  loadAttach(current.value.id)
+}
+
+async function removeAttach(a) {
+  await ElMessageBox.confirm(`确定删除附件「${a.fileName}」吗？`, '删除附件', { type: 'warning' })
+  await attachmentApi.remove(a.id)
+  ElMessage.success('已删除')
+  loadAttach(current.value.id)
+}
+
+async function downloadAttach(a) {
+  const res = await attachmentApi.download(a.id)
+  saveBlobResponse(res, a.fileName)
+}
 const query = reactive({ status: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
 const applyForm = reactive({ changeType: '休学', reason: '' })
@@ -170,6 +212,8 @@ async function remove(row) {
 
 function openView(row) {
   current.value = row
+  attachments.value = []
+  loadAttach(row.id)
   viewVisible.value = true
 }
 
