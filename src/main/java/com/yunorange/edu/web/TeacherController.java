@@ -55,6 +55,21 @@ public class TeacherController {
         return ApiResponse.ok("状态已切换", null);
     }
 
+    @GetMapping("/{id}/classes")
+    @PreAuthorize("hasAuthority('teacher:manage')")
+    @Operation(summary = "辅导员管理班级：全部班级与勾选状态")
+    public ApiResponse<java.util.List<Dtos.CounselorClassRow>> classes(@PathVariable Long id) {
+        return ApiResponse.ok(teacherService.counselorClasses(id));
+    }
+
+    @PutMapping("/{id}/classes")
+    @PreAuthorize("hasAuthority('teacher:manage')")
+    @Operation(summary = "指定辅导员管理班级", description = "一个班级只保留一位辅导员；未勾选的班级解除该辅导员的管理")
+    public ApiResponse<Void> assignClasses(@PathVariable Long id, @RequestBody Dtos.ClassAssignRequest req) {
+        teacherService.assignClasses(id, req);
+        return ApiResponse.ok("管理班级已更新", null);
+    }
+
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "重置教师密码", description = "重置为 123456，并要求下次登录修改")

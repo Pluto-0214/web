@@ -39,9 +39,10 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="260" fixed="right">
+        <el-table-column label="操作" width="340" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="toggle(row)">{{ row.status === 1 ? '停用' : '启用' }}</el-button>
+            <el-button v-if="row.type === 'COUNSELOR'" link type="warning" @click="openClasses(row)">管理班级</el-button>
             <el-button link @click="reset(row)">重置密码</el-button>
             <el-button link type="danger" @click="remove(row)">删除</el-button>
           </template>
@@ -59,6 +60,24 @@
         />
       </div>
     </div>
+
+    <el-dialog v-model="classVisible" title="指定辅导员管理班级" width="580px">
+      <p class="tiny" style="margin-bottom: 10px">
+        指定辅导员「{{ classUser?.name }}（{{ classUser?.teacherNo }}）」管理哪些班级；一个班级只保留一位辅导员，保存后立即生效。
+      </p>
+      <el-checkbox-group v-model="classChecked">
+        <div v-for="c in allClasses" :key="c.id" style="margin-bottom: 6px">
+          <el-checkbox :label="c.id">
+            {{ c.className }}（{{ c.majorName }} · {{ c.grade }}级，{{ c.studentCount }} 人）
+            <span v-if="c.managed" class="tiny">· 当前已管理</span>
+          </el-checkbox>
+        </div>
+      </el-checkbox-group>
+      <template #footer>
+        <el-button @click="classVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveClasses">保存</el-button>
+      </template>
+    </el-dialog>
 
     <ImportDialog v-model="importVisible" type="teachers" @done="search" />
 
@@ -114,6 +133,32 @@ const importVisible = ref(false)
 const query = reactive({ keyword: '', type: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
 const form = reactive({ name: '', type: 'COURSE', gender: '男', title: '讲师', deptId: null, phone: '' })
+const classVisible = ref(false)
+const classUser = ref(null)
+const allClasses = ref([])
+const classChecked = ref([])
+
+async function openClasses(row) {
+  classUser.value = row
+  allClasses.value = []
+  classChecked.value = []
+  classVisible.value = true
+  const list = await teacherApi.classes(row.id)
+  allClasses.value = list
+  classChecked.value = list.filter((c) => c.managed).map((c) => c.id)
+}
+
+async function saveClasses() {
+  saving.value = true
+  try {
+    await teacherApi.saveClasses(classUser.value.id, classChecked.value)
+    ElMessage.success('管理班级已更新')
+    classVisible.value = false
+    load()
+  } finally {
+    saving.value = false
+  }
+}
 
 async function load() {
   loading.value = true

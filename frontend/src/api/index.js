@@ -95,7 +95,9 @@ export const teacherApi = {
   create: (body) => http.post('/teachers', body),
   toggle: (id) => http.put(`/teachers/${id}/status`),
   remove: (id) => http.delete(`/teachers/${id}`),
-  resetPassword: (id) => http.post(`/teachers/${id}/reset-password`)
+  resetPassword: (id) => http.post(`/teachers/${id}/reset-password`),
+  classes: (id) => http.get(`/teachers/${id}/classes`),
+  saveClasses: (id, classIds) => http.put(`/teachers/${id}/classes`, { classIds })
 }
 
 /** 成绩 */

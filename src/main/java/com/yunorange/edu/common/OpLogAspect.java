@@ -52,6 +52,7 @@ public class OpLogAspect {
             Map.entry("TeacherController.delete", "删除教师"),
             Map.entry("GraduationController.manualAudit", "毕业资格手动审核"),
             Map.entry("UserController.assignClasses", "分配辅导员管理班级"),
+            Map.entry("TeacherController.assignClasses", "指定辅导员管理班级"),
             Map.entry("TeacherController.toggle", "教师启停用"),
             Map.entry("TeacherController.resetPassword", "重置教师密码"),
             Map.entry("UserController.update", "修改用户角色/状态"),
