@@ -38,6 +38,7 @@ public class NotificationService {
     public static final String CHANGE_TEACHER_PASSED = "CHANGE_TEACHER_PASSED";
     public static final String CHANGE_RESULT = "CHANGE_RESULT";
     public static final String WARNING = "WARNING";
+    public static final String SCORE_PUBLISHED = "SCORE_PUBLISHED";
 
     private final NotificationRepository notificationRepository;
     private final SysUserRepository userRepository;
@@ -136,6 +137,16 @@ public class NotificationService {
                 "系统根据成绩或学分规则生成了学业预警，请及时联系辅导员处理。", "WARNING", warningId);
         push(counselorUserId, WARNING, studentName + " 触发学业预警",
                 warningText + "，请关注该学生的学习情况。", "WARNING", warningId);
+    }
+
+    /** 教务处发布成绩 → 通知学生本人（点击通知可进「我的学籍」查看） */
+    @Transactional
+    public void scorePublished(Long studentUserId, String courseName, String semester,
+                               String scoreText, Long courseId) {
+        push(studentUserId, SCORE_PUBLISHED, "成绩已发布：《" + courseName + "》" + semester,
+                "你的《" + courseName + "》" + semester + " 成绩已发布：" + scoreText
+                        + "。请前往「我的学籍」查看课程成绩。",
+                "SCORE", courseId);
     }
 
     /** 通用推送：给单个账号 */

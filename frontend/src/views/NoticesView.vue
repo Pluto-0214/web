@@ -69,7 +69,8 @@ const TYPE_TEXT = {
   WARNING: '学业预警',
   GRAD_APPEAL: '毕业申诉',
   GRAD_APPEAL_RESULT: '申诉结果',
-  GRADUATION: '毕业审核'
+  GRADUATION: '毕业审核',
+  SCORE_PUBLISHED: '成绩发布'
 }
 const TYPE_TAG = {
   CHANGE_SUBMITTED: 'warning',
@@ -78,7 +79,8 @@ const TYPE_TAG = {
   WARNING: 'danger',
   GRAD_APPEAL: 'warning',
   GRAD_APPEAL_RESULT: 'success',
-  GRADUATION: 'primary'
+  GRADUATION: 'primary',
+  SCORE_PUBLISHED: 'primary'
 }
 const typeText = (t) => TYPE_TEXT[t] || t
 const typeTag = (t) => TYPE_TAG[t] || 'info'
@@ -110,6 +112,11 @@ function targetName(n) {
   }
   if (n.refType === 'WARNING') {
     return store.has('warning:view') ? 'warnings' : null
+  }
+  if (n.refType === 'SCORE') {
+    if (store.has('student:self')) return 'mine'
+    if (store.has('score:view')) return 'score-board'
+    return null
   }
   if (n.refType === 'GRADUATION') {
     if (store.has('graduation:audit')) return 'graduation'

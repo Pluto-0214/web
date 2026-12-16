@@ -46,6 +46,8 @@ public class ScoreService {
     private final com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository;
     private final com.yunorange.edu.repository.StudentRepository studentRepository;
     private final ScopeHelper scopeHelper;
+    private final NotificationService notificationService;
+    private final com.yunorange.edu.repository.SysUserRepository userRepository;
 
     public ScoreService(ScoreRepository scoreRepository,
                         CourseTeacherRepository courseTeacherRepository,
@@ -54,7 +56,9 @@ public class ScoreService {
                         CurrentUser currentUser,
                         com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository,
                         com.yunorange.edu.repository.StudentRepository studentRepository,
-                        ScopeHelper scopeHelper) {
+                        ScopeHelper scopeHelper,
+                        NotificationService notificationService,
+                        com.yunorange.edu.repository.SysUserRepository userRepository) {
         this.scoreRepository = scoreRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.courseRepository = courseRepository;
@@ -63,6 +67,8 @@ public class ScoreService {
         this.changeLogRepository = changeLogRepository;
         this.studentRepository = studentRepository;
         this.scopeHelper = scopeHelper;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
     }
 
     /** 任课老师的课程下拉 */
@@ -190,7 +196,41 @@ public class ScoreService {
             throw new BusinessException("请选择课程与学期");
         }
         int flag = Boolean.TRUE.equals(published) ? 1 : 0;
-        return scoreRepository.updatePublished(courseId, semester.trim(), flag);
+        String sem = semester.trim();
+
+        // 发布前先找出本次会从「未发布」变成「已发布」的成绩：
+        // 通常是任课老师改分（改分会把该行置为未发布）后由教务处重新发布的那条。
+        // 同一学生同一课程若有多轮未发布成绩，通知里取最高分，一条通知即可。
+        java.util.Map<Long, Score> toNotify = new java.util.LinkedHashMap<>();
+        if (flag == 1) {
+            for (Score sc : scoreRepository.findBySemesterAndPublished(sem, 0)) {
+                if (sc.getCourse() == null || !courseId.equals(sc.getCourse().getId()) || sc.getStudent() == null) {
+                    continue;
+                }
+                toNotify.merge(sc.getStudent().getId(), sc,
+                        (a, b) -> b.getTotalScore() > a.getTotalScore() ? b : a);
+            }
+        }
+
+        int updated = scoreRepository.updatePublished(courseId, sem, flag);
+
+        if (flag == 1 && !toNotify.isEmpty()) {
+            for (Score sc : toNotify.values()) {
+                com.yunorange.edu.domain.Student st = sc.getStudent();
+                Long studentUserId = st.getUserId();
+                if (studentUserId == null) {
+                    studentUserId = userRepository.findByUsername(st.getStudentNo())
+                            .map(u -> u.getId()).orElse(null);
+                }
+                if (studentUserId == null) {
+                    continue;
+                }
+                notificationService.scorePublished(studentUserId, sc.getCourse().getCourseName(), sem,
+                        "总评 " + sc.getTotalScore() + " 分（" + sc.getExamType() + "），绩点 " + sc.getGradePoint(),
+                        courseId);
+            }
+        }
+        return updated;
     }
 
     /** 某条成绩的修改记录 */

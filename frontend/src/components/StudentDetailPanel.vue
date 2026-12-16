@@ -50,8 +50,8 @@
       </div>
     </div>
 
-    <el-divider content-position="left">课程成绩</el-divider>
-    <el-table :data="detail.credit.courses" size="small" max-height="260">
+    <el-divider content-position="left">课程成绩（仅已修课程）</el-divider>
+    <el-table :data="takenCourses" size="small" max-height="260" empty-text="暂无已修课程成绩">
       <el-table-column prop="courseNo" label="课程号" width="100" />
       <el-table-column prop="courseName" label="课程名" min-width="150" />
       <el-table-column prop="courseType" label="性质" width="70" />
@@ -100,6 +100,10 @@ import { dash, changeStatusClass, changeStatusText } from '../utils/format'
 
 const props = defineProps({ detail: { type: Object, default: null } })
 const ringSvg = computed(() => (props.detail ? ring(props.detail.credit.percent) : ''))
+// 只展示学生已经修读（有成绩记录）的课程；培养方案里尚未修读的课程不显示
+const takenCourses = computed(() =>
+  (props.detail?.credit?.courses || []).filter((c) => c.score !== null && c.score !== undefined)
+)
 
 const STATUS_TYPE = { 在读: 'success', 休学: 'warning', 转专业: 'primary', 退学: 'danger', 毕业: 'info' }
 function statusType(s) {
