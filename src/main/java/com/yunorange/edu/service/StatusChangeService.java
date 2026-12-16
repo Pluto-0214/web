@@ -226,15 +226,48 @@ public class StatusChangeService {
         return toRow(c);
     }
 
-    /** 学生撤回：待辅导员审核 → 回到草稿；管理员/教务也可处理 */
+    /**
+     * 学生修改草稿：只允许改自己的、且处于草稿状态的申请（异动类型 / 申请原因）。
+     * 审核中的申请需要先撤回为草稿再修改。
+     */
+    @Transactional
+    public Dtos.StatusChangeRow update(Long id, Dtos.StatusChangeApply req) {
+        StudentStatusChange c = get(id);
+        checkOwn(c);
+        if (!"DRAFT".equals(c.getStatus())) {
+            throw new BusinessException(409, "只有草稿状态的申请可以修改；审核中的申请请先撤回，当前状态："
+                    + statusText(c.getStatus()));
+        }
+        if (req == null || !TYPES.contains(req.changeType())) {
+            throw new BusinessException("不支持的异动类型：" + (req == null ? null : req.changeType()));
+        }
+        if (!StringUtils.hasText(req.reason()) || req.reason().trim().length() < 6) {
+            throw new BusinessException("申请原因至少 6 个字，便于老师审核");
+        }
+        c.setChangeType(req.changeType());
+        c.setReason(req.reason().trim());
+        c.setVersion(c.getVersion() + 1);
+        changeRepository.save(c);
+        return toRow(c);
+    }
+
+    /** 学生撤回：审核中（待辅导员审核 / 待教务处终审）→ 回到草稿；管理员/教务也可处理 */
     @Transactional
     public Dtos.StatusChangeRow withdraw(Long id) {
         StudentStatusChange c = get(id);
         checkOwn(c);
-        if (!"PENDING_TEACHER".equals(c.getStatus())) {
-            throw new BusinessException(409, "只有「待辅导员审核」的申请可以撤回，当前状态：" + statusText(c.getStatus()));
+        if (!"PENDING_TEACHER".equals(c.getStatus()) && !"PENDING_AFFAIRS".equals(c.getStatus())) {
+            throw new BusinessException(409, "只有审核中的申请（待辅导员审核 / 待教务处终审）可以撤回，当前状态："
+                    + statusText(c.getStatus()));
         }
         c.setStatus("DRAFT");
+        // 撤回后重新提交要从头走审批：清空已产生的中间审核结论
+        c.setTeacherAuditor(null);
+        c.setTeacherOpinion(null);
+        c.setTeacherAuditTime(null);
+        c.setAuditBy(null);
+        c.setAuditOpinion(null);
+        c.setAuditTime(null);
         c.setVersion(c.getVersion() + 1);
         changeRepository.save(c);
         return toRow(c);

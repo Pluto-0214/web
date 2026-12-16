@@ -6,7 +6,7 @@
       </el-select>
       <el-button type="primary" @click="search">筛选</el-button>
       <div style="flex: 1"></div>
-      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档</span>
+      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档；草稿可修改，审核中可撤回后修改</span>
       <el-button type="warning" @click="openApply">+ 新建申请</el-button>
     </div>
 
@@ -28,12 +28,13 @@
         <el-table-column label="教务处意见" width="150">
           <template #default="{ row }">{{ dash(row.auditOpinion) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="320" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openView(row)">查看</el-button>
+            <el-button v-if="['DRAFT', 'PENDING_TEACHER', 'PENDING_AFFAIRS'].includes(row.status)" link @click="startEdit(row)">修改</el-button>
             <el-button v-if="row.status === 'DRAFT'" link @click="submit(row)">提交</el-button>
             <el-button v-if="row.status === 'DRAFT'" link type="danger" @click="remove(row)">删除</el-button>
-            <el-button v-if="row.status === 'PENDING_TEACHER'" link type="warning" @click="withdraw(row)">撤回</el-button>
+            <el-button v-if="['PENDING_TEACHER', 'PENDING_AFFAIRS'].includes(row.status)" link type="warning" @click="withdraw(row)">撤回</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -50,7 +51,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="applyVisible" title="新建异动申请" width="560px">
+    <el-dialog v-model="applyVisible" :title="editingId ? '修改异动申请' : '新建异动申请'" width="560px">
       <el-form :model="applyForm" label-width="90px">
         <el-form-item label="异动类型">
           <el-radio-group v-model="applyForm.changeType">
@@ -63,7 +64,7 @@
       </el-form>
       <template #footer>
         <el-button @click="applyVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveApply">保存草稿</el-button>
+        <el-button type="primary" :loading="saving" @click="saveApply">{{ editingId ? '保存修改' : '保存草稿' }}</el-button>
       </template>
     </el-dialog>
 
@@ -143,6 +144,7 @@ async function downloadAttach(a) {
 const query = reactive({ status: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
 const applyForm = reactive({ changeType: '休学', reason: '' })
+const editingId = ref(null)
 
 const statusOptions = {
   DRAFT: '草稿',
@@ -173,7 +175,25 @@ function search() {
 }
 
 function openApply() {
+  editingId.value = null
   Object.assign(applyForm, { changeType: changeTypes.value[0] || '休学', reason: '' })
+  applyVisible.value = true
+}
+
+/** 修改申请：草稿直接改；审核中的先撤回为草稿再改（撤回会清空已有的审核结论） */
+async function startEdit(row) {
+  if (row.status !== 'DRAFT') {
+    await ElMessageBox.confirm(
+      `该申请当前为「${statusText(row.status)}」，修改需要先撤回为草稿、重新提交后重新走审批，是否继续？`,
+      '修改申请',
+      { type: 'warning' }
+    )
+    await changeApi.withdraw(row.id)
+    ElMessage.success('已撤回为草稿，可以修改了')
+  }
+  editingId.value = row.id
+  applyForm.changeType = row.changeType
+  applyForm.reason = row.reason || ''
   applyVisible.value = true
 }
 
@@ -181,9 +201,15 @@ async function saveApply() {
   if ((applyForm.reason || '').trim().length < 6) return ElMessage.warning('申请原因至少 6 个字')
   saving.value = true
   try {
-    await changeApi.apply(applyForm)
-    ElMessage.success('已保存为草稿，记得点「提交」进入审批')
+    if (editingId.value) {
+      await changeApi.update(editingId.value, { changeType: applyForm.changeType, reason: applyForm.reason })
+      ElMessage.success('修改已保存')
+    } else {
+      await changeApi.apply(applyForm)
+      ElMessage.success('已保存为草稿，记得点「提交」进入审批')
+    }
     applyVisible.value = false
+    editingId.value = null
     search()
   } finally {
     saving.value = false
@@ -197,7 +223,7 @@ async function submit(row) {
 }
 
 async function withdraw(row) {
-  await ElMessageBox.confirm('撤回后申请回到草稿，可修改后重新提交，确定吗？', '撤回申请', { type: 'warning' })
+  await ElMessageBox.confirm('撤回后申请回到草稿，已产生的审核结论会清空，可修改后重新提交，确定吗？', '撤回申请', { type: 'warning' })
   await changeApi.withdraw(row.id)
   ElMessage.success('已撤回到草稿')
   load()

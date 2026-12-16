@@ -33,6 +33,7 @@ export const changeApi = {
   page: (params) => http.get('/status-changes/page', { params }),
   detail: (id) => http.get(`/status-changes/${id}`),
   apply: (body) => http.post('/status-changes', body),
+  update: (id, body) => http.put(`/status-changes/${id}`, body),
   submit: (id) => http.post(`/status-changes/${id}/submit`),
   withdraw: (id) => http.post(`/status-changes/${id}/withdraw`),
   remove: (id) => http.delete(`/status-changes/${id}`),

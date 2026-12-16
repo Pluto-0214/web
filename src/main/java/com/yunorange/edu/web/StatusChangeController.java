@@ -84,6 +84,13 @@ public class StatusChangeController {
         return ApiResponse.ok("审核完成", service.audit(id, req, auth.getName()));
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
+    @Operation(summary = "修改异动草稿", description = "只能改自己的草稿（类型 / 申请原因）；审核中的申请需先撤回")
+    public ApiResponse<Dtos.StatusChangeRow> update(@PathVariable Long id, @RequestBody Dtos.StatusChangeApply req) {
+        return ApiResponse.ok("已保存修改", service.update(id, req));
+    }
+
     @PostMapping("/{id}/withdraw")
     @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
     @Operation(summary = "撤回申请", description = "待辅导员审核 → 回到草稿，可修改后重新提交")
