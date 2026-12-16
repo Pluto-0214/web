@@ -51,7 +51,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService,
-                                           com.yunorange.edu.repository.SysUserRepository userRepository) throws Exception {
+                                           com.yunorange.edu.repository.SysUserRepository userRepository,
+                                           com.yunorange.edu.service.PermissionService permissionService) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -68,7 +69,7 @@ public class SecurityConfig {
             .exceptionHandling(ex -> ex
                     .authenticationEntryPoint((req, resp, e) -> writeJson(resp, 401, "登录状态已失效，请重新登录"))
                     .accessDeniedHandler((req, resp, e) -> writeJson(resp, 403, "当前角色无权访问该功能")))
-            .addFilterBefore(new JwtAuthFilter(jwtService, userRepository), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(new JwtAuthFilter(jwtService, userRepository, permissionService), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

@@ -21,7 +21,7 @@ public class NotificationController {
     }
 
     @GetMapping("/my")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('notice:view')")
     @Operation(summary = "我的通知", description = "unreadOnly=true 只看未读")
     public ApiResponse<Dtos.NotificationSummary> my(
             @RequestParam(defaultValue = "1") int page,
@@ -31,7 +31,7 @@ public class NotificationController {
     }
 
     @PostMapping("/{id}/read")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('notice:view')")
     @Operation(summary = "标记单条已读")
     public ApiResponse<Void> read(@PathVariable Long id) {
         notificationService.markRead(id);
@@ -39,7 +39,7 @@ public class NotificationController {
     }
 
     @PostMapping("/read-all")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('notice:view')")
     @Operation(summary = "全部标记已读")
     public ApiResponse<Integer> readAll() {
         return ApiResponse.ok("已全部标记为已读", notificationService.markAllRead());

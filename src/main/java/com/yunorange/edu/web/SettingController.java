@@ -24,14 +24,14 @@ public class SettingController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('setting:manage')")
     @Operation(summary = "查看系统配置")
     public ApiResponse<List<Dtos.SettingRow>> all() {
         return ApiResponse.ok(settingService.all());
     }
 
     @PutMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('setting:manage')")
     @Operation(summary = "保存系统配置", description = "只允许 warning.fail-count 与 warning.credit-gap")
     public ApiResponse<Void> update(@RequestBody Map<String, String> values) {
         settingService.update(values);

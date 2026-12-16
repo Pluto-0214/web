@@ -40,7 +40,7 @@ public class LogController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('log:view')")
     @Operation(summary = "操作日志分页", description = "可按账号、动作与日期范围过滤")
     public ApiResponse<PageResult<Dtos.LogRow>> page(
             @RequestParam(defaultValue = "1") int page,

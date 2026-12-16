@@ -32,10 +32,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
+    private final com.yunorange.edu.service.PermissionService permissionService;
 
-    public JwtAuthFilter(JwtService jwtService, com.yunorange.edu.repository.SysUserRepository userRepository) {
+    public JwtAuthFilter(JwtService jwtService, com.yunorange.edu.repository.SysUserRepository userRepository,
+                         com.yunorange.edu.service.PermissionService permissionService) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.permissionService = permissionService;
     }
 
     @Override
@@ -65,8 +68,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
 
-                var auth = new UsernamePasswordAuthenticationToken(
-                        username, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                // 同时放入 ROLE_xxx 与权限码：接口按权限码拦截，管理员在「角色权限」里的配置立即生效
+                List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+                authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+                for (String perm : permissionService.permissionsOf(role)) {
+                    authorities.add(new SimpleGrantedAuthority(perm));
+                }
+                var auth = new UsernamePasswordAuthenticationToken(username, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (Exception ignored) {
                 // 令牌无效：清空上下文，交给 AuthorizationFilter 返回 401

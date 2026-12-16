@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="card panel" style="margin-bottom: 14px">
-      <span class="tiny">勾选即授权；保存后该角色的用户重新登录或刷新资料后生效（菜单与按钮会跟着变化）。</span>
+      <span class="tiny">勾选即授权；保存后接口立即按新权限拦截，对应角色刷新页面或重新登录后菜单随之变化。系统管理员必须保留「角色权限」权限。</span>
     </div>
     <div v-for="r in roles" :key="r.roleCode" class="card panel" style="margin-bottom: 14px">
       <div style="display: flex; align-items: center; margin-bottom: 10px">

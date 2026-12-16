@@ -22,7 +22,7 @@ public class TeacherController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "教师分页", description = "type 可选 COURSE（任课老师）/ COUNSELOR（辅导员）")
     public ApiResponse<PageResult<Dtos.TeacherRow>> page(
             @RequestParam(defaultValue = "1") int page,
@@ -33,14 +33,14 @@ public class TeacherController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "新增教师", description = "工号按 142800001 起自动顺延，同时创建登录账号")
     public ApiResponse<Dtos.TeacherRow> create(@RequestBody Dtos.TeacherSave req) {
         return ApiResponse.ok("已新增教师并生成账号", teacherService.create(req));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "删除教师", description = "仅允许无任课、无带班、无审批记录的教师；否则请用停用")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         teacherService.delete(id);
@@ -48,7 +48,7 @@ public class TeacherController {
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "启用 / 停用教师")
     public ApiResponse<Void> toggle(@PathVariable Long id) {
         teacherService.toggleStatus(id);
@@ -56,7 +56,7 @@ public class TeacherController {
     }
 
     @PostMapping("/{id}/reset-password")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "重置教师密码", description = "重置为 123456，并要求下次登录修改")
     public ApiResponse<Void> resetPassword(@PathVariable Long id) {
         teacherService.resetPassword(id);

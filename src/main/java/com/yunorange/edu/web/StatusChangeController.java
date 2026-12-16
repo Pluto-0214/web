@@ -33,7 +33,7 @@ public class StatusChangeController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:view','change:apply','change:teacher_audit','change:audit')")
     @Operation(summary = "异动分页", description = "学生只看自己的，辅导员只看本班，教务看全部")
     public ApiResponse<PageResult<Dtos.StatusChangeRow>> page(
             @RequestParam(defaultValue = "1") int page,
@@ -45,21 +45,21 @@ public class StatusChangeController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
     @Operation(summary = "创建异动申请（草稿）")
     public ApiResponse<Dtos.StatusChangeRow> apply(@RequestBody Dtos.StatusChangeApply req) {
         return ApiResponse.ok("已保存为草稿", service.apply(req));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:view','change:apply','change:teacher_audit','change:audit')")
     @Operation(summary = "申请详情", description = "含最新 version，供审核弹窗使用")
     public ApiResponse<Dtos.StatusChangeRow> detail(@PathVariable Long id) {
         return ApiResponse.ok(service.detail(id));
     }
 
     @PostMapping("/{id}/submit")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
     @Operation(summary = "提交申请", description = "DRAFT → PENDING_TEACHER，并通知辅导员与教务处")
     public ApiResponse<Dtos.StatusChangeRow> submit(@PathVariable Long id) {
         return ApiResponse.ok("已提交，等待辅导员审核", service.submit(id));
@@ -85,14 +85,14 @@ public class StatusChangeController {
     }
 
     @PostMapping("/{id}/withdraw")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
     @Operation(summary = "撤回申请", description = "待辅导员审核 → 回到草稿，可修改后重新提交")
     public ApiResponse<Dtos.StatusChangeRow> withdraw(@PathVariable Long id) {
         return ApiResponse.ok("已撤回到草稿", service.withdraw(id));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
     @Operation(summary = "删除草稿", description = "只有草稿状态可以删除")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         service.deleteDraft(id);
@@ -100,7 +100,7 @@ public class StatusChangeController {
     }
 
     @PostMapping("/{id}/archive")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('change:archive')")
     @Operation(summary = "归档")
     public ApiResponse<Dtos.StatusChangeRow> archive(@PathVariable Long id) {
         return ApiResponse.ok("已归档", service.archive(id));

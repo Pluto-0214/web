@@ -24,34 +24,34 @@ public class GraduationController {
 
     /** 按专业 + 年级批量预审，返回通过/不通过人数 */
     @PostMapping("/audit/batch")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('graduation:audit')")
     public ApiResponse<Dtos.BatchResult> batch(@RequestParam Long majorId, @RequestParam Integer grade) {
         return ApiResponse.ok("预审完成", graduationService.batchAudit(majorId, grade));
     }
 
     @GetMapping("/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAuthority('student:self')")
     @Operation(summary = "我的毕业预审结果", description = "学生只能看自己的")
     public ApiResponse<java.util.List<Dtos.GraduationRow>> my() {
         return ApiResponse.ok(graduationService.myRows());
     }
 
     @PostMapping("/appeals")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAuthority('student:self')")
     @Operation(summary = "提交毕业预审申诉")
     public ApiResponse<Dtos.GraduationAppealRow> appeal(@RequestBody Dtos.GraduationAppealRequest req) {
         return ApiResponse.ok("申诉已提交，等待教务处回复", graduationService.submitAppeal(req));
     }
 
     @GetMapping("/appeals/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAuthority('student:self')")
     @Operation(summary = "我的申诉记录")
     public ApiResponse<java.util.List<Dtos.GraduationAppealRow>> myAppeals() {
         return ApiResponse.ok(graduationService.myAppeals());
     }
 
     @GetMapping("/appeals/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('graduation:audit')")
     @Operation(summary = "申诉处理分页")
     public ApiResponse<PageResult<Dtos.GraduationAppealRow>> appealPage(
             @RequestParam(defaultValue = "1") int page,
@@ -61,7 +61,7 @@ public class GraduationController {
     }
 
     @PostMapping("/appeals/{id}/handle")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('graduation:audit')")
     @Operation(summary = "处理申诉", description = "status：已受理 / 已驳回；必须填写回复")
     public ApiResponse<Void> handleAppeal(@PathVariable Long id,
                                          @RequestBody Dtos.AppealHandleRequest req,
@@ -71,7 +71,7 @@ public class GraduationController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('graduation:audit')")
     public ApiResponse<PageResult<Dtos.GraduationRow>> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,

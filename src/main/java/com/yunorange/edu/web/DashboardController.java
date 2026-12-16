@@ -23,7 +23,7 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','TEACHER')")
+    @PreAuthorize("hasAuthority('dashboard:view')")
     public ApiResponse<Dtos.DashboardData> summary() {
         return ApiResponse.ok(dashboardService.summary());
     }

@@ -32,35 +32,35 @@ public class ImportController {
     }
 
     @PostMapping("/students")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     @Operation(summary = "批量导入学生", description = "按模板填写：学号可留空自动生成，逐行校验并开户")
     public ApiResponse<Dtos.ImportResult> students(@RequestParam("file") MultipartFile file) throws IOException {
         return ApiResponse.ok("导入完成", importService.importStudents(file));
     }
 
     @PostMapping("/teachers")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('teacher:manage')")
     @Operation(summary = "批量导入教师", description = "工号自动顺延，同时创建登录账号")
     public ApiResponse<Dtos.ImportResult> teachers(@RequestParam("file") MultipartFile file) throws IOException {
         return ApiResponse.ok("导入完成", importService.importTeachers(file));
     }
 
     @PostMapping("/scores")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('score:publish')")
     @Operation(summary = "批量导入成绩", description = "已有记录走改分并留痕，没有的走新增")
     public ApiResponse<Dtos.ImportResult> scores(@RequestParam("file") MultipartFile file) throws IOException {
         return ApiResponse.ok("导入完成", importService.importScores(file));
     }
 
     @PostMapping("/users")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "批量导入用户账号", description = "初始密码 123456，首登需改密")
     public ApiResponse<Dtos.ImportResult> users(@RequestParam("file") MultipartFile file) throws IOException {
         return ApiResponse.ok("导入完成", importService.importUsers(file));
     }
 
     @GetMapping("/template/{type}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "下载导入模板", description = "type：students / teachers / scores")
     public ResponseEntity<byte[]> template(@PathVariable String type) throws IOException {
         byte[] bytes = importService.template(type);

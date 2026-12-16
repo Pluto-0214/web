@@ -28,7 +28,7 @@ public class StudentController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
+    @PreAuthorize("hasAuthority('student:view')")
     public ApiResponse<PageResult<Dtos.StudentRow>> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -40,14 +40,14 @@ public class StudentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
+    @PreAuthorize("hasAuthority('student:view')")
     public ApiResponse<Dtos.StudentDetail> detail(@PathVariable Long id) {
         return ApiResponse.ok(studentService.detail(id));
     }
 
     /** 学生查看自己的档案：不需要权限码，只认令牌身份 */
     @PostMapping("/{id}/photo")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     @Operation(summary = "上传学生照片", description = "jpg/png，≤2MB")
     public ApiResponse<Void> uploadPhoto(@PathVariable Long id,
                                         @RequestParam("file") org.springframework.web.multipart.MultipartFile file) {
@@ -56,7 +56,7 @@ public class StudentController {
     }
 
     @GetMapping("/{id}/photo")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR','STUDENT')")
+    @PreAuthorize("hasAnyAuthority('student:view','student:self')")
     @Operation(summary = "查看学生照片")
     public org.springframework.http.ResponseEntity<byte[]> photo(@PathVariable Long id) {
         Dtos.PhotoFile f = studentService.photo(id);
@@ -66,7 +66,7 @@ public class StudentController {
     }
 
     @PostMapping("/{id}/archive")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     @Operation(summary = "毕业/退学归档", description = "毕业需先通过预审；退学要求学籍状态为退学；归档后学籍只读")
     public ApiResponse<Dtos.StudentArchiveRow> archive(@PathVariable Long id,
                                                        @RequestBody Dtos.StudentArchiveRequest req) {
@@ -74,7 +74,7 @@ public class StudentController {
     }
 
     @GetMapping("/{id}/archives")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     @Operation(summary = "归档记录")
     public ApiResponse<java.util.List<Dtos.StudentArchiveRow>> archives(@PathVariable Long id) {
         return ApiResponse.ok(studentService.archives(id));
@@ -86,19 +86,19 @@ public class StudentController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     public ApiResponse<Dtos.StudentRow> create(@RequestBody Dtos.StudentSaveRequest req) {
         return ApiResponse.ok("新增成功", studentService.create(req));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     public ApiResponse<Dtos.StudentRow> update(@PathVariable Long id, @RequestBody Dtos.StudentSaveRequest req) {
         return ApiResponse.ok("保存成功", studentService.update(id, req));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:edit')")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         studentService.delete(id);
         return ApiResponse.ok("删除成功", null);

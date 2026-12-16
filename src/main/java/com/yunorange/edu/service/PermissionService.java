@@ -118,6 +118,9 @@ public class PermissionService {
     public void updateRolePermissions(String roleCode, List<String> permCodes) {
         SysRole role = roleRepository.findById(roleCode)
                 .orElseThrow(() -> new BusinessException("角色不存在：" + roleCode));
+        if ("ADMIN".equals(roleCode) && (permCodes == null || !permCodes.contains(ROLE_MANAGE))) {
+            throw new BusinessException(409, "系统管理员必须保留「角色权限」权限，否则将无法再进入该页面");
+        }
         if (permCodes == null) {
             permCodes = List.of();
         }

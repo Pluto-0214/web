@@ -3,6 +3,19 @@
 </template>
 
 <script setup>
-// 根组件只负责渲染当前路由；布局由 MainLayout 承担。
-// 登录态校正放在路由守卫里（见 router/index.js），避免首屏与守卫竞争。
+import { onMounted } from 'vue'
+import { useUserStore } from './stores/user'
+
+const store = useUserStore()
+
+// 每次刷新页面重新拉取用户与权限：管理员在「角色权限」里改完权限后，
+// 对应角色刷新页面即可看到新的菜单与按钮，不需要重新登录。
+onMounted(async () => {
+  if (!store.token) return
+  try {
+    await store.fetchMe()
+  } catch (e) {
+    store.logout()
+  }
+})
 </script>

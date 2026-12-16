@@ -22,7 +22,7 @@ public class UserController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "账号分页查询", description = "支持账号/姓名关键字与角色筛选")
     public ApiResponse<PageResult<Dtos.UserRow>> page(
             @RequestParam(defaultValue = "1") int page,
@@ -33,14 +33,14 @@ public class UserController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "新增用户账号")
     public ApiResponse<Dtos.UserRow> create(@RequestBody Dtos.UserCreate req) {
         return ApiResponse.ok("已新增账号（初始密码 123456）", userService.create(req));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "删除用户账号", description = "学生/教师账号请从学籍/教师管理中处理")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         userService.delete(id);
@@ -48,14 +48,14 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "修改角色或启停用")
     public ApiResponse<Dtos.UserRow> update(@PathVariable Long id, @RequestBody Dtos.UserUpdate req) {
         return ApiResponse.ok("已保存", userService.update(id, req));
     }
 
     @PostMapping("/{id}/reset-password")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "重置密码", description = "重置为初始密码 123456")
     public ApiResponse<Void> resetPassword(@PathVariable Long id) {
         userService.resetPassword(id);
@@ -63,7 +63,7 @@ public class UserController {
     }
 
     @PostMapping("/{id}/unlock")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "解除账号锁定")
     public ApiResponse<Void> unlock(@PathVariable Long id) {
         userService.unlock(id);

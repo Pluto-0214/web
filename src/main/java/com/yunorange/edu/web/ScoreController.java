@@ -24,14 +24,14 @@ public class ScoreController {
     }
 
     @GetMapping("/courses")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "任课老师所教课程下拉")
     public ApiResponse<List<Dtos.Option>> courses() {
         return ApiResponse.ok(scoreService.myCourses());
     }
 
     @GetMapping("/entry")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "录分表", description = "只返回学号与分数，不含姓名与联系方式")
     public ApiResponse<List<Dtos.ScoreEntryRow>> entry(@RequestParam Long courseId) {
         return ApiResponse.ok(service(courseId));
@@ -42,7 +42,7 @@ public class ScoreController {
     }
 
     @PostMapping("/{scoreId}")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "保存单条成绩", description = "绩点与是否通过与全系统同一口径重算")
     public ApiResponse<Dtos.ScoreEntryRow> save(@PathVariable Long scoreId,
                                                 @RequestBody Dtos.ScoreSaveRequest req) {
@@ -50,14 +50,14 @@ public class ScoreController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "新增成绩行", description = "转专业补修、重修等没有原始成绩记录时使用")
     public ApiResponse<Dtos.ScoreEntryRow> create(@RequestBody Dtos.ScoreCreateRequest req) {
         return ApiResponse.ok("已新增成绩", scoreService.createScore(req));
     }
 
     @DeleteMapping("/{scoreId}")
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "删除成绩行")
     public ApiResponse<Void> delete(@PathVariable Long scoreId) {
         scoreService.deleteScore(scoreId);
@@ -65,14 +65,14 @@ public class ScoreController {
     }
 
     @GetMapping("/{scoreId}/logs")
-    @PreAuthorize("hasAnyRole('TEACHER','ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAnyAuthority('score:entry','score:view')")
     @Operation(summary = "成绩修改记录", description = "旧值 → 新值、操作人、时间")
     public ApiResponse<java.util.List<Dtos.ScoreLogRow>> logs(@PathVariable Long scoreId) {
         return ApiResponse.ok(scoreService.logs(scoreId));
     }
 
     @PostMapping("/publish")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('score:publish')")
     @Operation(summary = "发布 / 取消发布成绩", description = "按课程 + 学期批量操作；发布后学生端才可见")
     public ApiResponse<Integer> publish(@RequestBody Dtos.PublishRequest req) {
         int n = scoreService.publish(req.courseId(), req.semester(), req.published());
@@ -80,7 +80,7 @@ public class ScoreController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
+    @PreAuthorize("hasAuthority('score:view')")
     @Operation(summary = "成绩查询", description = "辅导员只看本班；教务可看全部")
     public ApiResponse<PageResult<Dtos.ScoreViewRow>> page(
             @RequestParam(defaultValue = "1") int page,

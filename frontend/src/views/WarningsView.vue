@@ -4,7 +4,7 @@
       <el-select v-model="semester" placeholder="选择学期" style="width: 170px">
         <el-option v-for="s in meta.semesters" :key="s" :label="s" :value="s" />
       </el-select>
-      <el-button type="warning" :loading="running" @click="generate">重新生成预警</el-button>
+      <el-button v-if="store.has('warning:manage')" type="warning" :loading="running" @click="generate">重新生成预警</el-button>
       <div style="flex: 1"></div>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 130px" @change="search">
         <el-option label="未处理" value="未处理" />
@@ -48,7 +48,7 @@
         </el-table-column>
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.status === '未处理' && store.isAffairs()" link type="primary" @click="openHandle(row)">
+            <el-button v-if="row.status === '未处理' && store.has('warning:manage')" link type="primary" @click="openHandle(row)">
               标记处理
             </el-button>
             <el-tooltip v-else-if="row.handleNote" :content="row.handleNote" placement="top">

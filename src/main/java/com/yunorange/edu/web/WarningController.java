@@ -21,7 +21,7 @@ public class WarningController {
     }
 
     @GetMapping("/page")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','TEACHER')")
+    @PreAuthorize("hasAuthority('warning:view')")
     public ApiResponse<PageResult<Dtos.WarningRow>> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -32,14 +32,14 @@ public class WarningController {
 
     /** 按规则重新生成某学期预警，返回新增条数 */
     @PostMapping("/generate")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('warning:manage')")
     public ApiResponse<Integer> generate(@RequestParam String semester) {
         int created = warningService.generate(semester);
         return ApiResponse.ok("已生成 " + created + " 条预警", created);
     }
 
     @PostMapping("/{id}/handle")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('warning:manage')")
     public ApiResponse<Void> handle(@PathVariable Long id,
                                     @RequestParam(required = false) String note,
                                     org.springframework.security.core.Authentication auth) {

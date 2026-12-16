@@ -46,7 +46,7 @@ public class ExportController {
     }
 
     @GetMapping("/students")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('student:view')")
     @Operation(summary = "导出学籍名册", description = "支持与学籍列表相同的筛选条件")
     public ResponseEntity<byte[]> exportStudents(
             @RequestParam(required = false) String keyword,
@@ -59,7 +59,7 @@ public class ExportController {
     }
 
     @GetMapping("/graduation")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("hasAuthority('graduation:audit')")
     @Operation(summary = "导出毕业审核结果", description = "按结论与关键字筛选")
     public ResponseEntity<byte[]> exportGraduation(
             @RequestParam(required = false) String result,

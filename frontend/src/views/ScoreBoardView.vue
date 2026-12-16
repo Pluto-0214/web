@@ -9,16 +9,16 @@
         <el-option v-for="c in courses" :key="c.id" :label="c.label" :value="c.id" />
       </el-select>
       <el-button type="primary" @click="search">查询</el-button>
-      <el-button v-if="store.isAffairs()" type="warning" @click="importVisible = true">批量导入成绩</el-button>
+      <el-button v-if="store.has('score:publish')" type="warning" @click="importVisible = true">批量导入成绩</el-button>
       <div style="flex: 1"></div>
-      <template v-if="store.isAffairs()">
+      <template v-if="store.has('score:publish')">
         <el-select v-model="publishSemester" placeholder="发布学期" style="width: 150px">
           <el-option v-for="s in semesters" :key="s" :label="s" :value="s" />
         </el-select>
         <el-button type="success" :disabled="!query.courseId || !publishSemester" @click="publish(true)">发布所选课程</el-button>
         <el-button :disabled="!query.courseId || !publishSemester" @click="publish(false)">取消发布</el-button>
       </template>
-      <span v-if="!store.isAffairs()" class="tiny">{{ store.roleCode === 'COUNSELOR' ? '只显示本班学生' : '可查看全部学生' }}</span>
+      <span v-if="!store.has('score:publish')" class="tiny">{{ store.roleCode === 'COUNSELOR' ? '只显示本班学生' : '可查看全部学生' }}</span>
     </div>
 
     <div class="card panel" style="margin-top: 14px">

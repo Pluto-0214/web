@@ -26,14 +26,14 @@ public class ApprovalController {
     }
 
     @GetMapping("/stages")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('setting:manage')")
     @Operation(summary = "审批环节列表")
     public ApiResponse<List<Dtos.ApprovalStageRow>> stages() {
         return ApiResponse.ok(repository.findAllByOrderBySeqAsc().stream().map(this::toRow).toList());
     }
 
     @PutMapping("/stages")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('setting:manage')")
     @Operation(summary = "保存审批环节", description = "可修改名称、参与角色与启用状态；AFFAIRS 环节不可停用")
     @Transactional
     public ApiResponse<Void> update(@RequestBody List<Dtos.ApprovalStageRow> rows) {
