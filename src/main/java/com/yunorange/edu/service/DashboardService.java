@@ -1,6 +1,8 @@
 package com.yunorange.edu.service;
 
 import com.yunorange.edu.domain.ClassInfo;
+import com.yunorange.edu.domain.GraduationAudit;
+import com.yunorange.edu.domain.Score;
 import com.yunorange.edu.domain.Student;
 import com.yunorange.edu.domain.StudentStatusChange;
 import com.yunorange.edu.dto.Dtos;
@@ -14,9 +16,9 @@ import java.util.*;
 /**
  * 驾驶舱统计服务（对应 RPT-01）。
  *
- * <p>设计取舍：KPI 卡片里的计数用 COUNT 查询；只有「需要按维度分组」的图表才把数据取回内存聚合。
- * 演示数据只有 120 个学生、962 条成绩，内存聚合完全够用；
- * 如果数据量上万，把 grouping 换成数据库 GROUP BY 即可（代码里已标注位置）。</p>
+ * <p>数据范围：辅导员只统计自己管理班级（class_advisor）的学生、异动、成绩、预警与毕业审核；
+ * 管理员 / 教务统计全校。演示数据只有 120 个学生、约 1000 条成绩，内存聚合足够；
+ * 数据量变大时可换成数据库 GROUP BY。</p>
  */
 @Service
 public class DashboardService {
@@ -27,21 +29,37 @@ public class DashboardService {
     private final ScoreRepository scoreRepository;
     private final GraduationAuditRepository auditRepository;
     private final WarningRecordRepository warningRepository;
+    private final CurrentUser currentUser;
+    private final TeacherService teacherService;
 
     public DashboardService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                             StudentStatusChangeRepository changeRepository, ScoreRepository scoreRepository,
-                            GraduationAuditRepository auditRepository, WarningRecordRepository warningRepository) {
+                            GraduationAuditRepository auditRepository, WarningRecordRepository warningRepository,
+                            CurrentUser currentUser, TeacherService teacherService) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
         this.scoreRepository = scoreRepository;
         this.auditRepository = auditRepository;
         this.warningRepository = warningRepository;
+        this.currentUser = currentUser;
+        this.teacherService = teacherService;
     }
 
     @Transactional(readOnly = true)
     public Dtos.DashboardData summary() {
-        List<Student> students = studentRepository.findAll();
+        // ---------- 0. 数据范围：辅导员只看自己带的班 ----------
+        Set<Long> classScope = null;
+        if ("COUNSELOR".equals(currentUser.role())) {
+            classScope = new HashSet<>(teacherService.classIdsOfTeacher(currentUser.teacherId()));
+        }
+        final Set<Long> classSet = classScope;
+
+        List<Student> students = studentRepository.findAll().stream()
+                .filter(s -> classSet == null || (s.getClassInfo() != null && classSet.contains(s.getClassInfo().getId())))
+                .toList();
+        Set<Long> studentIds = students.stream().map(Student::getId).collect(java.util.stream.Collectors.toSet());
+
         Map<Long, ClassInfo> classMap = new HashMap<>();
         for (ClassInfo c : classInfoRepository.findAllWithMajor()) {
             classMap.put(c.getId(), c);
@@ -49,11 +67,11 @@ public class DashboardService {
 
         // ---------- 1. 学籍状态分布 ----------
         Map<String, Integer> statusCount = new LinkedHashMap<>();
-        for (String s : List.of("在读", "休学", "转专业", "退学", "毕业")) {
-            statusCount.put(s, 0);
+        for (String st : List.of("在读", "休学", "转专业", "退学", "毕业")) {
+            statusCount.put(st, 0);
         }
         for (Student s : students) {
-            statusCount.merge(s.getStatus(), 1, Integer::sum);
+            statusCount.merge(s.getStatus() == null ? "在读" : s.getStatus(), 1, Integer::sum);
         }
         List<Dtos.NameValue> statusDist = statusCount.entrySet().stream()
                 .filter(e -> e.getValue() > 0)
@@ -63,7 +81,7 @@ public class DashboardService {
         // ---------- 2. 各专业在籍人数 ----------
         Map<String, Integer> majorCount = new LinkedHashMap<>();
         for (Student s : students) {
-            ClassInfo c = classMap.get(s.getClassInfo().getId());
+            ClassInfo c = s.getClassInfo() == null ? null : classMap.get(s.getClassInfo().getId());
             if (c != null) {
                 majorCount.merge(c.getMajor().getMajorName(), 1, Integer::sum);
             }
@@ -72,9 +90,15 @@ public class DashboardService {
                 .map(e -> new Dtos.NameValue(e.getKey(), e.getValue()))
                 .toList();
 
-        // ---------- 3. 近半年异动趋势（按申请月份分组） ----------
+        // ---------- 3. 异动趋势与待审核数 ----------
+        List<StudentStatusChange> changes = changeRepository.findAll().stream()
+                .filter(c -> classSet == null || (c.getStudent() != null && studentIds.contains(c.getStudent().getId())))
+                .toList();
+        long pendingChanges = changes.stream()
+                .filter(c -> "PENDING_TEACHER".equals(c.getStatus()) || "PENDING_AFFAIRS".equals(c.getStatus()))
+                .count();
         Map<YearMonth, Integer> monthCount = new TreeMap<>();
-        for (StudentStatusChange c : changeRepository.findAll()) {
+        for (StudentStatusChange c : changes) {
             if (c.getApplyTime() != null) {
                 monthCount.merge(YearMonth.from(c.getApplyTime()), 1, Integer::sum);
             }
@@ -88,16 +112,33 @@ public class DashboardService {
             }
         }
 
-        // ---------- 4. 成绩分布（5 个分数段，直接在数据库 count） ----------
+        // ---------- 4. 成绩分布、平均绩点 ----------
+        List<Score> scores = scoreRepository.findAll().stream()
+                .filter(sc -> classSet == null || (sc.getStudent() != null && studentIds.contains(sc.getStudent().getId())))
+                .toList();
+        int[] bands = new int[5];
+        double weighted = 0, creditSum = 0;
+        for (Score sc : scores) {
+            double total = sc.getTotalScore();
+            if (total < 60) bands[0]++;
+            else if (total < 70) bands[1]++;
+            else if (total < 80) bands[2]++;
+            else if (total < 90) bands[3]++;
+            else bands[4]++;
+            double credit = sc.getCourse() == null ? 0 : sc.getCourse().getCredit();
+            weighted += sc.getGradePoint() * credit;
+            creditSum += credit;
+        }
         List<Dtos.NameValue> scoreDist = List.of(
-                new Dtos.NameValue("0-59", scoreRepository.countByTotalScoreLessThan(60)),
-                new Dtos.NameValue("60-69", scoreRepository.countByTotalScoreBetween(60, 69.99)),
-                new Dtos.NameValue("70-79", scoreRepository.countByTotalScoreBetween(70, 79.99)),
-                new Dtos.NameValue("80-89", scoreRepository.countByTotalScoreBetween(80, 89.99)),
-                new Dtos.NameValue("90-100", scoreRepository.countByTotalScoreGreaterThanEqual(90))
+                new Dtos.NameValue("0-59", bands[0]),
+                new Dtos.NameValue("60-69", bands[1]),
+                new Dtos.NameValue("70-79", bands[2]),
+                new Dtos.NameValue("80-89", bands[3]),
+                new Dtos.NameValue("90-100", bands[4])
         );
+        double avgGpa = creditSum > 0 ? CreditService.round2(weighted / creditSum) : 0;
 
-        // ---------- 5. 年级分布（KPI 用） ----------
+        // ---------- 5. 年级分布 ----------
         Map<String, Integer> gradeCount = new TreeMap<>();
         for (Student s : students) {
             gradeCount.merge(s.getEnrollYear() + "级", 1, Integer::sum);
@@ -106,27 +147,26 @@ public class DashboardService {
                 .map(e -> new Dtos.NameValue(e.getKey(), e.getValue()))
                 .toList();
 
-        // ---------- 6. 绩点与毕业审核 ----------
-        double avgGpa = 0;
-        List<Object[]> gpaRows = scoreRepository.aggregateGpa();
-        if (!gpaRows.isEmpty() && gpaRows.get(0) != null) {
-            Object[] row = gpaRows.get(0);
-            double weighted = ((Number) row[0]).doubleValue();
-            double creditSum = ((Number) row[1]).doubleValue();
-            avgGpa = creditSum > 0 ? CreditService.round2(weighted / creditSum) : 0;
-        }
-        long pass = auditRepository.countByResult("PASS");
-        long fail = auditRepository.countByResult("FAIL");
+        // ---------- 6. 毕业审核与待处理预警 ----------
+        List<GraduationAudit> audits = auditRepository.findAll().stream()
+                .filter(a -> classSet == null || (a.getStudent() != null && studentIds.contains(a.getStudent().getId())))
+                .toList();
+        long pass = audits.stream().filter(a -> "PASS".equals(a.getResult())).count();
+        long fail = audits.stream().filter(a -> "FAIL".equals(a.getResult())).count();
         long audited = pass + fail;
         double passRate = audited > 0 ? CreditService.round2(pass * 100.0 / audited) : 0;
+        long warningOpen = warningRepository.findAll().stream()
+                .filter(w -> classSet == null || (w.getStudent() != null && studentIds.contains(w.getStudent().getId())))
+                .filter(w -> "未处理".equals(w.getStatus()))
+                .count();
 
         return new Dtos.DashboardData(
                 students.size(),
                 statusCount.getOrDefault("在读", 0),
                 statusCount.getOrDefault("休学", 0),
                 statusCount.getOrDefault("转专业", 0),
-                changeRepository.countByStatus("PENDING"),
-                warningRepository.countByStatus("未处理"),
+                pendingChanges,
+                warningOpen,
                 pass, fail, passRate, avgGpa,
                 statusDist, trend, scoreDist, majorDist, gradeDist);
     }

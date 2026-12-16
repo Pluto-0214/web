@@ -53,7 +53,33 @@ public final class Dtos {
     /** 用户管理列表行（不返回密码） */
     public record UserRow(Long id, String username, String realName, String roleCode, String roleName,
                           Integer status, Integer failCount, String lockUntil, String createdAt,
-                          Long deptId, String deptName) {
+                          Long deptId, String deptName, String classNames) {
+    }
+
+    /** 辅导员管理班级分配行 */
+    public record CounselorClassRow(Long id, String className, String majorName, String deptName,
+                                    Integer grade, Integer studentCount, Boolean managed) {
+    }
+
+    /** 分配辅导员管理班级 */
+    public record ClassAssignRequest(java.util.List<Long> classIds) {
+    }
+
+    /** 我的信息：管理班级 */
+    public record ProfileClassRow(Long id, String className, String majorName, String deptName,
+                                  Integer grade, Integer studentCount) {
+    }
+
+    /** 我的信息：任教课程 */
+    public record ProfileCourseRow(Long id, String courseNo, String courseName, Double credit) {
+    }
+
+    /** 我的信息：当前登录人的身份与归属 */
+    public record ProfileInfo(String username, String realName, String roleCode, String roleName,
+                              String deptName, String teacherNo, String teacherType, String title,
+                              String phone, String studentNo, String className, String majorName,
+                              java.util.List<ProfileClassRow> classes,
+                              java.util.List<ProfileCourseRow> courses) {
     }
 
     /** 修改角色 / 启停用 / 调整院系 */

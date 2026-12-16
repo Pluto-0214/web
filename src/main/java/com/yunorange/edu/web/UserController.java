@@ -54,6 +54,21 @@ public class UserController {
         return ApiResponse.ok("已保存", userService.update(id, req));
     }
 
+    @GetMapping("/{id}/counselor-classes")
+    @PreAuthorize("hasAuthority('user:manage')")
+    @Operation(summary = "辅导员管理班级：全部班级与勾选状态")
+    public ApiResponse<java.util.List<Dtos.CounselorClassRow>> counselorClasses(@PathVariable Long id) {
+        return ApiResponse.ok(userService.counselorClasses(id));
+    }
+
+    @PutMapping("/{id}/counselor-classes")
+    @PreAuthorize("hasAuthority('user:manage')")
+    @Operation(summary = "保存辅导员管理班级", description = "一个班级只保留一位辅导员；未勾选的班级解除本账号管理")
+    public ApiResponse<Void> assignClasses(@PathVariable Long id, @RequestBody Dtos.ClassAssignRequest req) {
+        userService.assignClasses(id, req);
+        return ApiResponse.ok("管理班级已更新", null);
+    }
+
     @PostMapping("/{id}/reset-password")
     @PreAuthorize("hasAuthority('user:manage')")
     @Operation(summary = "重置密码", description = "重置为初始密码 123456")

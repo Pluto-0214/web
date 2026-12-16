@@ -39,6 +39,7 @@ const routes = [
       { path: 'teachers', name: 'teachers', component: () => import('../views/TeachersView.vue'), meta: { title: '教师管理', sub: '任课老师与辅导员账号，工号自动顺延', perm: 'teacher:manage' } },
       { path: 'users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { title: '用户管理', sub: '账号、角色、启停用与密码重置', perm: 'user:manage' } },
       { path: 'notices', name: 'notices', component: () => import('../views/NoticesView.vue'), meta: { title: '通知中心', sub: '申请进度、学业预警与系统消息', perm: 'notice:view' } },
+      { path: 'profile', name: 'profile', component: () => import('../views/ProfileView.vue'), meta: { title: '我的信息', sub: '个人身份与所管理的班级', perm: null } },
       { path: 'mine', name: 'mine', component: () => import('../views/MineView.vue'), meta: { title: '我的学籍', sub: '只能看到自己的档案（数据级权限）', perm: 'student:self' } },
       { path: 'forbidden', name: 'forbidden', component: () => import('../views/ForbiddenView.vue'), meta: { title: '无权限', sub: '', perm: null } }
     ]

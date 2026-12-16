@@ -51,12 +51,14 @@ public class WarningService {
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
     private final SettingService settingService;
     private final ScopeHelper scopeHelper;
+    private final CurrentUser currentUser;
 
     public WarningService(WarningRecordRepository warningRepository, ScoreRepository scoreRepository,
                           StudentRepository studentRepository, CreditService creditService,
                           TeacherService teacherService, NotificationService notificationService,
                           com.yunorange.edu.repository.SysUserRepository userRepository,
-                          SettingService settingService, ScopeHelper scopeHelper) {
+                          SettingService settingService, ScopeHelper scopeHelper,
+                          CurrentUser currentUser) {
         this.warningRepository = warningRepository;
         this.scoreRepository = scoreRepository;
         this.studentRepository = studentRepository;
@@ -66,6 +68,7 @@ public class WarningService {
         this.userRepository = userRepository;
         this.settingService = settingService;
         this.scopeHelper = scopeHelper;
+        this.currentUser = currentUser;
     }
 
     /** 预警落库后同时给学生和辅导员推一条站内通知 */
@@ -145,10 +148,22 @@ public class WarningService {
         int safeSize = Math.min(Math.max(size, 1), 100);
 
         final Long deptScope = scopeHelper.deptId();
+        // 辅导员只看自己管理班级的预警
+        List<Long> classScope = null;
+        if ("COUNSELOR".equals(currentUser.role())) {
+            classScope = teacherService.classIdsOfTeacher(currentUser.teacherId());
+            if (classScope.isEmpty()) {
+                return PageResult.of(List.of(), 0, safePage, safeSize);
+            }
+        }
+        final List<Long> classes = classScope;
         Specification<WarningRecord> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (deptScope != null) {
                 ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), deptScope));
+            }
+            if (classes != null) {
+                ps.add(root.get("student").get("classInfo").get("id").in(classes));
             }
             if (StringUtils.hasText(status)) {
                 ps.add(cb.equal(root.get("status"), status));

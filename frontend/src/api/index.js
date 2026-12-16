@@ -82,6 +82,8 @@ export const userApi = {
   page: (params) => http.get('/users/page', { params }),
   create: (body) => http.post('/users', body),
   remove: (id) => http.delete(`/users/${id}`),
+  classes: (id) => http.get(`/users/${id}/counselor-classes`),
+  saveClasses: (id, classIds) => http.put(`/users/${id}/counselor-classes`, { classIds }),
   update: (id, body) => http.put(`/users/${id}`, body),
   resetPassword: (id) => http.post(`/users/${id}/reset-password`),
   unlock: (id) => http.post(`/users/${id}/unlock`)
@@ -164,4 +166,9 @@ export const attachmentApi = {
   },
   remove: (id) => http.delete(`/attachments/${id}`),
   download: (id) => http.get(`/attachments/download/${id}`, { responseType: 'blob' })
+}
+
+/** 我的信息 */
+export const profileApi = {
+  me: () => http.get('/profile/me')
 }

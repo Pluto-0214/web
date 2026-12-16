@@ -1,0 +1,20 @@
+ok: Dtos UserRow/辅导员/Profile
+ok: UserService 构造
+ok: UserService update 清班级
+ok: UserService 管理班级方法
+ok: UserService toRow classNames
+ok: UserController 管理班级接口
+ok: OpLog 分配班级
+ok: WarningService 字段
+ok: WarningService 构造
+ok: WarningService 赋值
+ok: WarningService page 辅导员范围
+ok: api user classes
+ok: UsersView 管理班级列
+ok: UsersView 操作列宽
+ok: UsersView 管理班级按钮
+ok: UsersView 班级弹窗
+ok: UsersView 班级脚本
+ok: router profile
+ok: nav profile
+ok: SpaController profile

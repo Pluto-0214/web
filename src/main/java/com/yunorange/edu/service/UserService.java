@@ -39,18 +39,24 @@ public class UserService {
     private final com.yunorange.edu.repository.DepartmentRepository departmentRepository;
     private final com.yunorange.edu.repository.StudentRepository studentRepository;
     private final CurrentUser currentUser;
+    private final com.yunorange.edu.repository.ClassAdvisorRepository advisorRepository;
+    private final com.yunorange.edu.repository.ClassInfoRepository classInfoRepository;
 
     public UserService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
                        PermissionService permissionService,
                        com.yunorange.edu.repository.DepartmentRepository departmentRepository,
                        com.yunorange.edu.repository.StudentRepository studentRepository,
-                       CurrentUser currentUser) {
+                       CurrentUser currentUser,
+                       com.yunorange.edu.repository.ClassAdvisorRepository advisorRepository,
+                       com.yunorange.edu.repository.ClassInfoRepository classInfoRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.permissionService = permissionService;
         this.departmentRepository = departmentRepository;
         this.studentRepository = studentRepository;
         this.currentUser = currentUser;
+        this.advisorRepository = advisorRepository;
+        this.classInfoRepository = classInfoRepository;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +91,13 @@ public class UserService {
                 throw new BusinessException("角色不存在：" + req.roleCode());
             }
             user.setRoleCode(req.roleCode());
+            // 角色改成非辅导员时，解除该账号（教师档案）的班级分配，避免班级挂在已不当辅导员的人名下
+            if (!"COUNSELOR".equals(user.getRoleCode()) && user.getTeacherId() != null) {
+                for (com.yunorange.edu.domain.ClassAdvisor ca : advisorRepository.findByTeacherId(user.getTeacherId())) {
+                    advisorRepository.delete(ca);
+                }
+                advisorRepository.flush();
+            }
         }
         if (req.deptId() != null) {
             user.setDeptId(req.deptId() == 0 ? null : req.deptId());
@@ -167,6 +180,66 @@ public class UserService {
         userRepository.save(user);
     }
 
+    /* ==================== 辅导员管理班级 ==================== */
+
+    /** 全部班级 + 当前账号是否管理（管理员分配班级用） */
+    @Transactional(readOnly = true)
+    public List<Dtos.CounselorClassRow> counselorClasses(Long userId) {
+        SysUser u = get(userId);
+        requireCounselor(u);
+        List<Long> managed = advisorRepository.findByTeacherId(u.getTeacherId()).stream()
+                .map(com.yunorange.edu.domain.ClassAdvisor::getClassId).toList();
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        for (com.yunorange.edu.domain.Student st : studentRepository.findAll()) {
+            if (st.getClassInfo() != null) {
+                counts.merge(st.getClassInfo().getId(), 1L, Long::sum);
+            }
+        }
+        return classInfoRepository.findAllWithMajor().stream().map(c -> new Dtos.CounselorClassRow(
+                c.getId(), c.getClassName(), c.getMajor().getMajorName(), c.getMajor().getDept().getDeptName(),
+                c.getGrade(), counts.getOrDefault(c.getId(), 0L).intValue(), managed.contains(c.getId()))).toList();
+    }
+
+    /** 保存辅导员管理的班级：一个班级只保留一位辅导员，未勾选的班级解除本账号的管理 */
+    @Transactional
+    public void assignClasses(Long userId, Dtos.ClassAssignRequest req) {
+        SysUser u = get(userId);
+        requireCounselor(u);
+        Long teacherId = u.getTeacherId();
+        List<Long> keep = req == null || req.classIds() == null ? List.of()
+                : req.classIds().stream().filter(java.util.Objects::nonNull).distinct().toList();
+        for (com.yunorange.edu.domain.ClassAdvisor ca : advisorRepository.findByTeacherId(teacherId)) {
+            if (!keep.contains(ca.getClassId())) {
+                advisorRepository.delete(ca);
+            }
+        }
+        advisorRepository.flush();
+        for (Long classId : keep) {
+            com.yunorange.edu.domain.ClassInfo ci = classInfoRepository.findById(classId)
+                    .orElseThrow(() -> new BusinessException(404, "班级不存在：" + classId));
+            com.yunorange.edu.domain.ClassAdvisor existing = advisorRepository.findByClassId(ci.getId()).orElse(null);
+            if (existing == null) {
+                com.yunorange.edu.domain.ClassAdvisor ca = new com.yunorange.edu.domain.ClassAdvisor();
+                ca.setClassId(ci.getId());
+                ca.setTeacherId(teacherId);
+                advisorRepository.save(ca);
+            } else if (!teacherId.equals(existing.getTeacherId())) {
+                existing.setTeacherId(teacherId);
+                advisorRepository.save(existing);
+            }
+        }
+        advisorRepository.flush();
+    }
+
+    private void requireCounselor(SysUser u) {
+        if (!"COUNSELOR".equals(u.getRoleCode())) {
+            throw new BusinessException(409, "只有角色为辅导员的账号才能分配管理班级");
+        }
+        if (u.getTeacherId() == null) {
+            throw new BusinessException(409, "该账号没有关联教师档案，无法分配班级；请先在「教师管理」中创建辅导员");
+        }
+    }
+
     private SysUser get(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("账号不存在：" + id));
@@ -182,6 +255,22 @@ public class UserService {
                 permissionService.roleName(u.getRoleCode()), u.getStatus(), u.getFailCount(),
                 u.getLockUntil() == null ? null : TIME_FMT.format(u.getLockUntil()),
                 u.getCreatedAt() == null ? null : TIME_FMT.format(u.getCreatedAt()),
-                u.getDeptId(), deptName);
+                u.getDeptId(), deptName, classNames(u));
+    }
+
+    /** 辅导员账号显示其管理班级，其它角色为空 */
+    private String classNames(SysUser u) {
+        if (!"COUNSELOR".equals(u.getRoleCode()) || u.getTeacherId() == null) {
+            return "";
+        }
+        List<Long> ids = advisorRepository.findByTeacherId(u.getTeacherId()).stream()
+                .map(com.yunorange.edu.domain.ClassAdvisor::getClassId).toList();
+        if (ids.isEmpty()) {
+            return "";
+        }
+        return classInfoRepository.findAllWithMajor().stream()
+                .filter(c -> ids.contains(c.getId()))
+                .map(com.yunorange.edu.domain.ClassInfo::getClassName)
+                .collect(java.util.stream.Collectors.joining("、"));
     }
 }
