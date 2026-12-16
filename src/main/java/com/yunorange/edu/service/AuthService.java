@@ -108,7 +108,7 @@ public class AuthService {
 
     /** 学生 / 教师首次登录：把初始密码改成自己的密码，完成后清除首登标记 */
     @Transactional
-    public void changePassword(String username, Dtos.ChangePasswordRequest req) {
+    public Dtos.LoginResponse changePassword(String username, Dtos.ChangePasswordRequest req) {
         if (req == null || req.oldPassword() == null || req.newPassword() == null) {
             throw new BusinessException("请输入原密码与新密码");
         }
@@ -135,6 +135,13 @@ public class AuthService {
         user.setFailCount(0);
         user.setLockUntil(null);
         userRepository.save(user);
+
+        // 令牌版本已经 +1，旧令牌作废；这里直接签发一张新令牌返回给前端，
+        // 这样「保存并进入系统」不用再登录一次，前端也不会因为旧令牌收到 401。
+        int ver = user.getTokenVersion() == null ? 0 : user.getTokenVersion();
+        String token = jwtService.issue(user.getId(), user.getUsername(), user.getRealName(),
+                user.getRoleCode(), ver);
+        return new Dtos.LoginResponse(token, toInfo(user));
     }
 
     private Dtos.UserInfo toInfo(SysUser user) {

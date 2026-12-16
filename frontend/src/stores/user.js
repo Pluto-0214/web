@@ -22,12 +22,16 @@ export const useUserStore = defineStore('user', {
   actions: {
     async login(username, password) {
       const data = await http.post('/auth/login', { username, password })
+      this.applyLogin(data)
+      return data.user
+    },
+    /** 写入登录态（登录、改密后换新令牌都用它） */
+    applyLogin(data) {
       this.token = data.token
       this.user = data.user
       this.mustChangePassword = !!data.user.mustChangePassword
       localStorage.setItem(TOKEN_KEY, data.token)
       localStorage.setItem(USER_KEY, JSON.stringify(data.user))
-      return data.user
     },
     async fetchMe() {
       const user = await http.get('/auth/me')

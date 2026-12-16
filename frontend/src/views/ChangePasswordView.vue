@@ -51,9 +51,10 @@ async function onSubmit() {
   if (form.newPassword !== form.confirm) return ElMessage.warning('两次输入的新密码不一致')
   loading.value = true
   try {
-    await authApi.changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
-    store.markPasswordChanged()
-    ElMessage.success('密码已设置，欢迎使用')
+    const data = await authApi.changePassword({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+    // 改密后后端已签发新令牌，直接替换登录态，不需要再登录一次
+    store.applyLogin(data)
+    ElMessage.success('登录成功')
     router.replace(homePath(store))
   } finally {
     loading.value = false
