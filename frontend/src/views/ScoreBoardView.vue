@@ -6,6 +6,7 @@
         <el-option v-for="c in classes" :key="c.id" :label="c.label" :value="c.id" />
       </el-select>
       <el-button type="primary" @click="search">查询</el-button>
+      <el-button v-if="store.isAffairs()" type="warning" @click="importVisible = true">批量导入成绩</el-button>
       <div style="flex: 1"></div>
       <span class="tiny">{{ store.roleCode === 'COUNSELOR' ? '只显示本班学生' : '可查看全部学生' }}</span>
     </div>
@@ -39,12 +40,15 @@
         />
       </div>
     </div>
+
+    <ImportDialog v-model="importVisible" type="scores" @done="search" />
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { metaApi, scoreApi } from '../api'
+import ImportDialog from '../components/ImportDialog.vue'
 import { useUserStore } from '../stores/user'
 
 const store = useUserStore()
@@ -52,6 +56,7 @@ const rows = ref([])
 const classes = ref([])
 const loading = ref(false)
 const query = reactive({ keyword: '', classId: null })
+const importVisible = ref(false)
 const page = reactive({ current: 1, size: 10, total: 0 })
 
 async function load() {

@@ -101,3 +101,17 @@ export const noticeApi = {
 export const logApi = {
   page: (params) => http.get('/logs/page', { params })
 }
+
+/** 批量导入（Excel） */
+const upload = (url, file) => {
+  const fd = new FormData()
+  fd.append('file', file)
+  return http.post(url, fd)
+}
+
+export const importApi = {
+  students: (file) => upload('/import/students', file),
+  teachers: (file) => upload('/import/teachers', file),
+  scores: (file) => upload('/import/scores', file),
+  template: (type) => http.get(`/import/template/${type}`, { responseType: 'blob' })
+}

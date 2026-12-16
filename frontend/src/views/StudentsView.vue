@@ -11,6 +11,7 @@
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
       <div style="flex: 1"></div>
+      <el-button v-if="store.has('student:edit')" @click="importVisible = true">批量导入</el-button>
       <el-button v-if="store.has('student:edit')" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <el-button v-if="store.has('student:edit')" type="warning" @click="openCreate">+ 新增学籍</el-button>
     </div>
@@ -75,6 +76,8 @@
     </el-dialog>
 
     <!-- 新增 / 编辑 -->
+    <ImportDialog v-model="importVisible" type="students" @done="load" />
+
     <el-dialog v-model="formVisible" :title="form.id ? '编辑学籍' : '新增学籍'" width="620px">
       <el-form :model="form" label-width="90px">
         <el-row :gutter="14">
@@ -119,6 +122,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { exportApi, metaApi, studentApi } from '../api'
+import ImportDialog from '../components/ImportDialog.vue'
 import { useUserStore } from '../stores/user'
 import { dash } from '../utils/format'
 import { saveBlobResponse } from '../utils/download'
@@ -131,6 +135,7 @@ const loading = ref(false)
 const query = reactive({ keyword: '', classId: null, status: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
 const exporting = ref(false)
+const importVisible = ref(false)
 
 const STATUS_TYPE = { 在读: 'success', 休学: 'warning', 转专业: 'primary', 退学: 'danger', 毕业: 'info' }
 const statusType = (s) => STATUS_TYPE[s] || 'info'

@@ -9,6 +9,7 @@
       <el-button type="primary" @click="search">查询</el-button>
       <div style="flex: 1"></div>
       <span class="tiny">工号按 142800001 起自动顺延，新增后即生成登录账号（初始密码 123456）</span>
+      <el-button @click="importVisible = true">批量导入</el-button>
       <el-button type="warning" @click="openCreate">+ 新增教师</el-button>
     </div>
 
@@ -58,6 +59,8 @@
       </div>
     </div>
 
+    <ImportDialog v-model="importVisible" type="teachers" @done="search" />
+
     <el-dialog v-model="createVisible" title="新增教师" width="520px">
       <el-form :model="form" label-width="90px">
         <el-form-item label="姓名">
@@ -99,12 +102,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { metaApi, teacherApi } from '../api'
+import ImportDialog from '../components/ImportDialog.vue'
 
 const rows = ref([])
 const depts = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const createVisible = ref(false)
+const importVisible = ref(false)
 const query = reactive({ keyword: '', type: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
 const form = reactive({ name: '', type: 'COURSE', gender: '男', title: '讲师', deptId: null, phone: '' })

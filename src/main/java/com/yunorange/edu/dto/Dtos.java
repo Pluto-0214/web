@@ -30,6 +30,10 @@ public final class Dtos {
     public record ChangePasswordRequest(String oldPassword, String newPassword) {
     }
 
+    /** 批量导入结果：总数 / 成功 / 失败 + 失败原因 */
+    public record ImportResult(int total, int success, int failed, List<String> errors) {
+    }
+
     /** 操作日志行（管理员审计用） */
     public record LogRow(Long id, String username, String action, String detail, String ip, String createdAt) {
     }
