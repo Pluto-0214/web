@@ -92,23 +92,8 @@ public class CreditService {
                     score == null ? null : score.getSemester(), score == null ? null : score.getExamType()));
         }
 
-        // 方案之外的成绩（转专业前修读等）也列出来，便于学生核对
-        for (Score s : bestByCourse.values()) {
-            if (usedCourses.contains(s.getCourse().getId())) {
-                continue;
-            }
-            Course course = s.getCourse();
-            boolean pass = s.getIsPass() != null && s.getIsPass() == 1;
-            if (pass) {
-                earned += course.getCredit();
-            }
-            weighted += s.getGradePoint() * course.getCredit();
-            creditSum += course.getCredit();
-            rows.add(new Dtos.CourseScoreRow(course.getCourseNo(), course.getCourseName(), course.getCredit(),
-                    course.getCourseType(), s.getTotalScore(), s.getGradePoint(), pass,
-                    s.getSemester(), s.getExamType()));
-        }
-
+        // 只统计、只展示培养方案内的课程：保证同一专业的学生必修/选修课程口径一致；
+        // 方案之外的课程（不存在/未修读）不进入学籍课程表，也不计入学分与绩点。
         double requiredCredit = plan == null ? 0 : plan.getTotalCredit().doubleValue();
         double requiredRequired = plan == null ? 0 : plan.getRequiredCredit().doubleValue();
         double requiredElective = plan == null ? 0 : plan.getElectiveCredit().doubleValue();

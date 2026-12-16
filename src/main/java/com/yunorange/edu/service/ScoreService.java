@@ -48,6 +48,8 @@ public class ScoreService {
     private final ScopeHelper scopeHelper;
     private final NotificationService notificationService;
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
+    private final com.yunorange.edu.repository.TrainingPlanRepository planRepository;
+    private final com.yunorange.edu.repository.PlanCourseRepository planCourseRepository;
 
     public ScoreService(ScoreRepository scoreRepository,
                         CourseTeacherRepository courseTeacherRepository,
@@ -58,7 +60,9 @@ public class ScoreService {
                         com.yunorange.edu.repository.StudentRepository studentRepository,
                         ScopeHelper scopeHelper,
                         NotificationService notificationService,
-                        com.yunorange.edu.repository.SysUserRepository userRepository) {
+                        com.yunorange.edu.repository.SysUserRepository userRepository,
+                        com.yunorange.edu.repository.TrainingPlanRepository planRepository,
+                        com.yunorange.edu.repository.PlanCourseRepository planCourseRepository) {
         this.scoreRepository = scoreRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.courseRepository = courseRepository;
@@ -69,6 +73,26 @@ public class ScoreService {
         this.scopeHelper = scopeHelper;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.planRepository = planRepository;
+        this.planCourseRepository = planCourseRepository;
+    }
+
+    /**
+     * 该学生专业培养方案内的课程 id 集合。
+     * 只有培养方案内的课程才是该学生要修读的课程；未修读的课程老师端不应有成绩录入。
+     */
+    private java.util.Set<Long> planCourseIds(com.yunorange.edu.domain.Student s) {
+        if (s == null || s.getClassInfo() == null || s.getClassInfo().getMajor() == null) {
+            return java.util.Set.of();
+        }
+        com.yunorange.edu.domain.TrainingPlan plan = planRepository
+                .findByMajor_IdAndGrade(s.getClassInfo().getMajor().getId(), s.getEnrollYear()).orElse(null);
+        if (plan == null) {
+            return java.util.Set.of();
+        }
+        return planCourseRepository.findByPlanIdWithCourse(plan.getId()).stream()
+                .map(pc -> pc.getCourse().getId())
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     /** 任课老师的课程下拉 */
@@ -81,10 +105,12 @@ public class ScoreService {
         }
         Map<Long, Course> courses = courseRepository.findAllById(courseIds).stream()
                 .collect(Collectors.toMap(Course::getId, c -> c));
+        // 只列出有学生修读的课程（至少被一个培养方案收录）：没人修的课程不提供录分
+        java.util.Set<Long> plannedCourseIds = new java.util.HashSet<>(planCourseRepository.findDistinctCourseIds());
         List<Dtos.Option> options = new ArrayList<>();
         for (Long id : courseIds) {
             Course c = courses.get(id);
-            if (c != null) {
+            if (c != null && plannedCourseIds.contains(id)) {
                 options.add(new Dtos.Option(c.getId(), c.getCourseName(), null));
             }
         }
@@ -95,7 +121,11 @@ public class ScoreService {
     @Transactional(readOnly = true)
     public List<Dtos.ScoreEntryRow> entryRows(Long courseId) {
         checkMyCourse(courseId);
+        java.util.Map<Long, java.util.Set<Long>> planCache = new java.util.HashMap<>();
+        // 只列出培养方案包含该课程的学生（其余学生未修读这门课，不应有成绩录入）
         return scoreRepository.findByCourseIdWithStudent(courseId).stream()
+                .filter(s -> planCache.computeIfAbsent(s.getStudent().getId(), k -> planCourseIds(s.getStudent()))
+                        .contains(courseId))
                 .map(s -> new Dtos.ScoreEntryRow(s.getId(), courseId, s.getCourse().getCourseName(),
                         s.getStudent().getStudentNo(), s.getSemester(),
                         s.getTotalScore(), s.getGradePoint(), s.getIsPass(), s.getPublished()))
@@ -111,6 +141,9 @@ public class ScoreService {
         Score s = scoreRepository.findById(scoreId)
                 .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));
         checkMyCourse(s.getCourse().getId());
+        if (!planCourseIds(s.getStudent()).contains(s.getCourse().getId())) {
+            throw new BusinessException(409, "该学生未修读本课程（不在其专业培养方案内），不能录入成绩");
+        }
 
         double old = s.getTotalScore();
         double rounded = CreditService.round2(totalScore);
@@ -148,6 +181,9 @@ public class ScoreService {
                 .orElseThrow(() -> new BusinessException("学号不存在：" + req.studentNo()));
         var course = courseRepository.findById(req.courseId())
                 .orElseThrow(() -> new BusinessException("课程不存在：" + req.courseId()));
+        if (!planCourseIds(student).contains(course.getId())) {
+            throw new BusinessException(409, "该学生未修读本课程（不在其专业培养方案内），不能录入成绩");
+        }
         String examType = StringUtils.hasText(req.examType()) ? req.examType() : "正考";
         if (scoreRepository.existsByStudent_IdAndCourse_IdAndSemesterAndExamType(
                 student.getId(), course.getId(), semester, examType)) {
