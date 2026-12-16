@@ -1,0 +1,9 @@
+ok: ScopeHelper
+ok: openAccount dept
+ok: StudentService update dept
+ok: TeacherService.create user dept
+ok: TeacherService.assignClasses dept
+ok: UserService 字段
+ok: UserService 构造
+ok: UserService 赋值
+ok: UserService.assignClasses dept

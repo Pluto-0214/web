@@ -41,6 +41,7 @@ public class UserService {
     private final CurrentUser currentUser;
     private final com.yunorange.edu.repository.ClassAdvisorRepository advisorRepository;
     private final com.yunorange.edu.repository.ClassInfoRepository classInfoRepository;
+    private final com.yunorange.edu.repository.TeacherRepository teacherRepository;
 
     public UserService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
                        PermissionService permissionService,
@@ -48,7 +49,8 @@ public class UserService {
                        com.yunorange.edu.repository.StudentRepository studentRepository,
                        CurrentUser currentUser,
                        com.yunorange.edu.repository.ClassAdvisorRepository advisorRepository,
-                       com.yunorange.edu.repository.ClassInfoRepository classInfoRepository) {
+                       com.yunorange.edu.repository.ClassInfoRepository classInfoRepository,
+                       com.yunorange.edu.repository.TeacherRepository teacherRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.permissionService = permissionService;
@@ -57,6 +59,7 @@ public class UserService {
         this.currentUser = currentUser;
         this.advisorRepository = advisorRepository;
         this.classInfoRepository = classInfoRepository;
+        this.teacherRepository = teacherRepository;
     }
 
     @Transactional(readOnly = true)
@@ -214,9 +217,13 @@ public class UserService {
             }
         }
         advisorRepository.flush();
+        java.util.Set<Long> depts = new java.util.HashSet<>();
         for (Long classId : keep) {
             com.yunorange.edu.domain.ClassInfo ci = classInfoRepository.findById(classId)
                     .orElseThrow(() -> new BusinessException(404, "班级不存在：" + classId));
+            if (ci.getMajor() != null && ci.getMajor().getDept() != null) {
+                depts.add(ci.getMajor().getDept().getId());
+            }
             com.yunorange.edu.domain.ClassAdvisor existing = advisorRepository.findByClassId(ci.getId()).orElse(null);
             if (existing == null) {
                 com.yunorange.edu.domain.ClassAdvisor ca = new com.yunorange.edu.domain.ClassAdvisor();
@@ -229,6 +236,16 @@ public class UserService {
             }
         }
         advisorRepository.flush();
+        // 辅导员只带一个院系的班级时，登录账号与教师档案的院系跟随班级
+        if (depts.size() == 1) {
+            Long deptId = depts.iterator().next();
+            u.setDeptId(deptId);
+            userRepository.save(u);
+            teacherRepository.findById(teacherId).ifPresent(t -> {
+                t.setDeptId(deptId);
+                teacherRepository.save(t);
+            });
+        }
     }
 
     private void requireCounselor(SysUser u) {

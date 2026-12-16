@@ -18,7 +18,10 @@ public class ScopeHelper {
 
     public Long deptId() {
         SysUser u = currentUser.get();
-        if ("ADMIN".equals(u.getRoleCode())) {
+        String role = u.getRoleCode();
+        // 管理员看全部；辅导员的数据范围由「管理班级」决定、学生由「本人」决定，
+        // 不能用院系字段再限制（否则跨院系带班或转专业后学生会看不到自己的数据）。
+        if ("ADMIN".equals(role) || "COUNSELOR".equals(role) || "STUDENT".equals(role)) {
             return null;
         }
         return u.getDeptId();

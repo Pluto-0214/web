@@ -263,6 +263,11 @@ public class StudentService {
         u.setRoleCode("STUDENT");
         u.setMustChangePassword(1);
         u.setStatus(1);
+        // 账号所属院系 = 学籍所在班级的专业院系
+        if (s.getClassInfo() != null && s.getClassInfo().getMajor() != null
+                && s.getClassInfo().getMajor().getDept() != null) {
+            u.setDeptId(s.getClassInfo().getMajor().getDept().getId());
+        }
         userRepository.save(u);
         s.setUserId(u.getId());
     }
@@ -283,6 +288,17 @@ public class StudentService {
                 });
         apply(s, req);
         studentRepository.save(s);
+        // 学籍换了班级（甚至换了院系）时，登录账号的所属院系跟着更新
+        if (s.getUserId() != null && s.getClassInfo() != null && s.getClassInfo().getMajor() != null
+                && s.getClassInfo().getMajor().getDept() != null) {
+            final Long deptId = s.getClassInfo().getMajor().getDept().getId();
+            userRepository.findById(s.getUserId()).ifPresent(u -> {
+                if (u.getDeptId() == null || !u.getDeptId().equals(deptId)) {
+                    u.setDeptId(deptId);
+                    userRepository.save(u);
+                }
+            });
+        }
         return toRow(s, classInfoRepository.findById(req.classId()).orElseThrow());
     }
 

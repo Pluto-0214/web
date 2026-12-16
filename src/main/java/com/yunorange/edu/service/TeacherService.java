@@ -143,6 +143,8 @@ public class TeacherService {
         user.setMustChangePassword(1);
         user.setTeacherId(t.getId());
         user.setStatus(1);
+        // 账号所属院系跟随教师档案
+        user.setDeptId(t.getDeptId());
         userRepository.save(user);
 
         return toRow(t, Map.of(), Map.of(), Map.of());
@@ -298,9 +300,13 @@ public class TeacherService {
             }
         }
         classAdvisorRepository.flush();
+        java.util.Set<Long> depts = new java.util.HashSet<>();
         for (Long classId : keep) {
             com.yunorange.edu.domain.ClassInfo ci = classInfoRepository.findById(classId)
                     .orElseThrow(() -> new BusinessException(404, "班级不存在：" + classId));
+            if (ci.getMajor() != null && ci.getMajor().getDept() != null) {
+                depts.add(ci.getMajor().getDept().getId());
+            }
             com.yunorange.edu.domain.ClassAdvisor existing = classAdvisorRepository.findByClassId(ci.getId()).orElse(null);
             if (existing == null) {
                 com.yunorange.edu.domain.ClassAdvisor ca = new com.yunorange.edu.domain.ClassAdvisor();
@@ -313,6 +319,16 @@ public class TeacherService {
             }
         }
         classAdvisorRepository.flush();
+        // 辅导员只带一个院系的班级时，院系跟随班级（跨院系带班则不强行指定）
+        if (depts.size() == 1) {
+            Long deptId = depts.iterator().next();
+            t.setDeptId(deptId);
+            teacherRepository.save(t);
+            if (account != null) {
+                account.setDeptId(deptId);
+                userRepository.save(account);
+            }
+        }
     }
 
     private Dtos.TeacherRow toRow(Teacher t, Map<Long, String> courseNames,
