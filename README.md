@@ -292,3 +292,21 @@ frontend/src/
 ```
 
 接口文档：启动后访问 **http://localhost:8317/doc.html**（Knife4j，7 个分组 / 21 个接口，可在线填参调试）。
+
+---
+
+## 常见问题：启动后端提示 `Port 8317 was already in use`
+
+说明已经有一个后端实例（或别的程序）在占用 8317 端口，并不是代码错误。处理方式：
+
+1. 如果 IDEA 里已经有一个运行中的 `EduAffairsApplication`，先点 Stop 停掉；
+2. 或者找到占用端口的进程并结束（Windows 命令提示符）：
+
+```bat
+netstat -ano | findstr :8317
+taskkill /PID <上一步最后一列显示的 PID> /F
+```
+
+3. 再重新运行；如还想换端口，可在 Run Configuration 的 Program arguments 里加 `--server.port=8318`。
+
+本项目后端验证：`java -cp target/classes;依赖 com.yunorange.edu.EduAffairsApplication` 正常启动约 6 秒，`http://localhost:8317/doc.html` 可访问接口文档。
