@@ -378,6 +378,8 @@ body::before {
 /* ---------------- 简化版登录页（居中卡片，无插画区） ---------------- */
 .login-screen.center {
   display: grid;
+  /* 覆盖登录页的两栏网格，否则卡片会被放进左侧 1.15fr 那栏里靠左显示 */
+  grid-template-columns: 1fr;
   place-items: center;
   min-height: 100vh;
   padding: 24px;
