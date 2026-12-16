@@ -91,8 +91,8 @@ public class GraduationController {
     public ApiResponse<PageResult<Dtos.GraduationRow>> page(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) String result,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword) {
-        return ApiResponse.ok(graduationService.page(page, size, result, keyword));
+        return ApiResponse.ok(graduationService.page(page, size, status, keyword));
     }
 }

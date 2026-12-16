@@ -60,11 +60,11 @@ public class ExportController {
 
     @GetMapping("/graduation")
     @PreAuthorize("hasAuthority('graduation:audit')")
-    @Operation(summary = "导出毕业审核结果", description = "按结论与关键字筛选")
+    @Operation(summary = "导出毕业审核结果", description = "按状态（待审核/通过/未通过）与关键字筛选")
     public ResponseEntity<byte[]> exportGraduation(
-            @RequestParam(required = false) String result,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword) throws IOException {
-        List<Dtos.GraduationRow> rows = graduationService.listAll(result, keyword);
+        List<Dtos.GraduationRow> rows = graduationService.listAll(status, keyword);
         byte[] bytes = excelService.graduation(rows);
         return file(bytes, "毕业审核结果", rows.size());
     }

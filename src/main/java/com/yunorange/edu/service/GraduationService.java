@@ -186,21 +186,38 @@ public class GraduationService {
             throw new BusinessException("该专业年级下没有学生");
         }
 
-        // 先清掉旧快照，避免重复预审导致结果重复堆积
-        auditRepository.deleteByStudentIds(students.stream().map(Student::getId).toList());
-
-        int pass = 0, fail = 0;
+        // 批量预审只生成/刷新「系统预审」快照：
+        // ① 已人工审核的学生保持不变（不会被批量预审覆盖）；
+        // ② 就地更新原记录而不是删除重建，避免申诉引用的旧预审记录被删导致外键冲突。
+        int pass = 0, fail = 0, skipped = 0;
         for (Student s : students) {
+            List<GraduationAudit> hist = auditRepository.findByStudent_IdOrderByAuditTimeDesc(s.getId());
+            GraduationAudit existing = hist.isEmpty() ? null : hist.get(0);
+            if (existing != null && "MANUAL".equals(existing.getAuditMode())) {
+                skipped++;
+                if ("PASS".equals(existing.getResult())) {
+                    pass++;
+                } else {
+                    fail++;
+                }
+                continue;
+            }
             Dtos.CreditSummary cs = creditService.summary(s.getId());
             List<String> reasons = ruleReasons(cs, plan);
 
-            GraduationAudit a = new GraduationAudit();
-            a.setStudent(s);
+            GraduationAudit a = existing == null ? new GraduationAudit() : existing;
+            if (existing == null) {
+                a.setStudent(s);
+            }
             a.setPlan(plan);
             a.setResult(reasons.isEmpty() ? "PASS" : "FAIL");
             a.setFailReason(reasons.isEmpty() ? null : truncate(String.join("；", reasons), 250));
             a.setTotalCredit(BigDecimal.valueOf(cs.earnedCredit()).setScale(1, RoundingMode.HALF_UP));
             a.setGpa(BigDecimal.valueOf(cs.gpa()).setScale(2, RoundingMode.HALF_UP));
+            a.setAuditMode("AUTO");
+            a.setAuditor(null);
+            a.setAuditNote(null);
+            a.setAuditTime(java.time.LocalDateTime.now());
             auditRepository.save(a);
 
             if (reasons.isEmpty()) {
@@ -209,7 +226,7 @@ public class GraduationService {
                 fail++;
             }
         }
-        return new Dtos.BatchResult(plan.getPlanName(), students.size(), pass, fail);
+        return new Dtos.BatchResult(plan.getPlanName(), students.size(), pass, fail, skipped);
     }
 
     /* ==================== 手动审核单个学生 ==================== */
@@ -277,7 +294,7 @@ public class GraduationService {
                         : s.getClassInfo().getMajor().getMajorName(),
                 s.getEnrollYear(), plan.getPlanName(),
                 cs.requiredCredit(), cs.earnedCredit(),
-                cs.requiredRequired(), cs.earnedRequired(),
+                cs.earnedRequired(), cs.requiredRequired(),
                 needElective, CreditService.round2(gotElective),
                 cs.gpa(), plan.getMinGpa().doubleValue(),
                 auto, autoReason,
@@ -351,11 +368,11 @@ public class GraduationService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<Dtos.GraduationRow> page(int page, int size, String result, String keyword) {
+    public PageResult<Dtos.GraduationRow> page(int page, int size, String status, String keyword) {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
-        Page<GraduationAudit> data = auditRepository.findAll(buildSpec(result, keyword),
+        Page<GraduationAudit> data = auditRepository.findAll(buildSpec(status, keyword),
                 PageRequest.of(safePage - 1, safeSize, Sort.by(Sort.Direction.DESC, "auditTime")));
 
         List<Dtos.GraduationRow> rows = data.getContent().stream().map(this::toRow).toList();
@@ -365,21 +382,25 @@ public class GraduationService {
 
     /** 导出用：当前筛选条件下的全部预审结果，不分页 */
     @Transactional(readOnly = true)
-    public List<Dtos.GraduationRow> listAll(String result, String keyword) {
-        return auditRepository.findAll(buildSpec(result, keyword),
+    public List<Dtos.GraduationRow> listAll(String status, String keyword) {
+        return auditRepository.findAll(buildSpec(status, keyword),
                         Sort.by(Sort.Direction.DESC, "auditTime"))
                 .stream().map(this::toRow).toList();
     }
 
-    private Specification<GraduationAudit> buildSpec(String result, String keyword) {
+    private Specification<GraduationAudit> buildSpec(String status, String keyword) {
         return (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             Long scopedDept = scopeHelper.deptId();
             if (scopedDept != null) {
                 ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), scopedDept));
             }
-            if (StringUtils.hasText(result)) {
-                ps.add(cb.equal(root.get("result"), result));
+            // 状态口径：人工审核过才算「通过 / 未通过」，否则显示「待审核」
+            if ("PENDING".equals(status)) {
+                ps.add(cb.notEqual(root.get("auditMode"), "MANUAL"));
+            } else if (StringUtils.hasText(status)) {
+                ps.add(cb.equal(root.get("auditMode"), "MANUAL"));
+                ps.add(cb.equal(root.get("result"), status));
             }
             if (StringUtils.hasText(keyword)) {
                 String like = "%" + keyword.trim() + "%";

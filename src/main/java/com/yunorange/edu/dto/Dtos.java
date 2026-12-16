@@ -202,7 +202,7 @@ public final class Dtos {
     }
 
     /** 批量毕业预审的执行结果，用于前端弹窗展示 */
-    public record BatchResult(String planName, int total, int pass, int fail) {
+    public record BatchResult(String planName, int total, int pass, int fail, int skipped) {
     }
 
     /** 手动毕业审核：按学号核对是否达到毕业要求 */

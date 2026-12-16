@@ -36,11 +36,14 @@ public class ExcelExportService {
 
     /** 毕业审核结果 */
     public byte[] graduation(List<Dtos.GraduationRow> rows) throws IOException {
-        String[] headers = {"学号", "姓名", "专业", "年级", "结论", "已修学分", "GPA", "未通过原因", "审核时间"};
+        String[] headers = {"学号", "姓名", "专业", "年级", "状态", "审核方式", "审核人", "已修学分", "GPA", "未通过原因/说明", "审核时间"};
         List<String[]> data = rows.stream().map(g -> new String[]{
                 g.studentNo(), g.studentName(), g.majorName(),
                 g.grade() == null ? "" : g.grade() + "级",
-                "PASS".equals(g.result()) ? "通过" : "未通过",
+                "MANUAL".equals(g.auditMode())
+                        ? ("PASS".equals(g.result()) ? "通过" : "未通过") : "待审核",
+                "MANUAL".equals(g.auditMode()) ? "人工审核" : "系统预审",
+                nullSafe(g.auditor()),
                 g.totalCredit() == null ? "" : String.valueOf(g.totalCredit()),
                 g.gpa() == null ? "" : String.valueOf(g.gpa()),
                 nullSafe(g.failReason()), nullSafe(g.auditTime())

@@ -9,13 +9,15 @@
         <el-option :label="'2024 级'" :value="2024" />
       </el-select>
       <el-button type="warning" :loading="running" @click="batch">批量预审</el-button>
-      <el-button type="primary" @click="openManual">审核</el-button>
       <el-button :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <div style="flex: 1"></div>
-      <el-select v-model="result" placeholder="全部结论" clearable style="width: 130px" @change="search">
+      <el-input v-model="keyword" placeholder="学号 / 姓名" clearable style="width: 150px" @keyup.enter="search" @clear="search" />
+      <el-select v-model="status" placeholder="全部状态" clearable style="width: 130px" @change="search">
+        <el-option label="待审核" value="PENDING" />
         <el-option label="通过" value="PASS" />
         <el-option label="未通过" value="FAIL" />
       </el-select>
+      <el-button type="primary" @click="search">查询</el-button>
     </div>
 
     <div class="card panel" style="margin-top: 14px">
@@ -24,7 +26,8 @@
         <span class="script">4 rules</span>
       </div>
       <div class="tiny" style="margin-bottom: 12px; line-height: 1.9">
-        ① 已修总学分 ≥ 方案总学分　② 必修学分达标　③ 选修学分达标　④ 平均绩点 ≥ 方案最低绩点（默认 2.00）。四条全部满足才判「通过」。
+        ① 已修总学分 ≥ 方案总学分　② 必修学分达标　③ 选修学分达标　④ 平均绩点 ≥ 方案最低绩点（默认 2.00）。
+        「批量预审」只生成系统预审快照，此时状态为「待审核」；教务点击每条记录右侧的「审核」确认后，状态才变为「通过」或「未通过」。
       </div>
 
       <el-table :data="rows" v-loading="loading" stripe>
@@ -36,10 +39,10 @@
             <div class="tiny">{{ row.grade }} 级</div>
           </template>
         </el-table-column>
-        <el-table-column label="结论" width="100">
+        <el-table-column label="状态" width="100">
           <template #default="{ row }">
-            <el-tag :type="row.result === 'PASS' ? 'success' : 'danger'" effect="light" round>
-              {{ row.result === 'PASS' ? '通过' : '未通过' }}
+            <el-tag :type="row.auditMode === 'MANUAL' ? (row.result === 'PASS' ? 'success' : 'danger') : 'warning'" effect="light" round>
+              {{ row.auditMode === 'MANUAL' ? (row.result === 'PASS' ? '通过' : '未通过') : '待审核' }}
             </el-tag>
           </template>
         </el-table-column>
@@ -49,7 +52,7 @@
         <el-table-column label="GPA" width="80">
           <template #default="{ row }">{{ dash(row.gpa) }}</template>
         </el-table-column>
-        <el-table-column label="未通过原因" min-width="260">
+        <el-table-column label="未通过原因/说明" min-width="260">
           <template #default="{ row }">
             <span class="tiny">{{ dash(row.failReason) }}</span>
           </template>
@@ -57,7 +60,7 @@
         <el-table-column label="方式" width="120">
           <template #default="{ row }">
             <el-tag :type="row.auditMode === 'MANUAL' ? 'warning' : 'info'" effect="plain" size="small">
-              {{ row.auditMode === 'MANUAL' ? '人工审核' : '自动预审' }}
+              {{ row.auditMode === 'MANUAL' ? '人工审核' : '系统预审' }}
             </el-tag>
             <div v-if="row.auditor" class="tiny">{{ row.auditor }}</div>
           </template>
@@ -68,6 +71,11 @@
           </template>
         </el-table-column>
         <el-table-column prop="auditTime" label="审核时间" width="160" />
+        <el-table-column label="操作" width="90" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="primary" @click="openAudit(row)">审核</el-button>
+          </template>
+        </el-table-column>
       </el-table>
 
       <div style="display: flex; justify-content: flex-end; margin-top: 14px">
@@ -122,7 +130,7 @@
       </div>
     </div>
 
-    <el-dialog v-model="manualVisible" title="手动审核毕业资格" width="680px">
+    <el-dialog v-model="manualVisible" title="审核毕业资格" width="680px">
       <div style="display: flex; gap: 10px">
         <el-input v-model="manual.studentNo" placeholder="输入学号后点查询（如 2023010101）" @keyup.enter="doPreview" />
         <el-button type="primary" :loading="previewing" @click="doPreview">查询</el-button>
@@ -202,7 +210,8 @@ import { saveBlobResponse } from '../utils/download'
 
 const meta = reactive({ majors: [] })
 const form = reactive({ majorId: 1, grade: 2023 })
-const result = ref(null)
+const status = ref(null)
+const keyword = ref('')
 const rows = ref([])
 const loading = ref(false)
 const running = ref(false)
@@ -220,12 +229,14 @@ const previewing = ref(false)
 const preview = ref(null)
 const manual = reactive({ studentNo: '', result: 'PASS', reason: '' })
 
-function openManual() {
+/** 右侧栏「审核」：直接带入该学生学号并加载核对信息 */
+async function openAudit(row) {
   preview.value = null
-  manual.studentNo = ''
+  manual.studentNo = row.studentNo
   manual.result = 'PASS'
   manual.reason = ''
   manualVisible.value = true
+  await doPreview()
 }
 
 async function doPreview() {
@@ -290,7 +301,12 @@ async function confirmAppeal() {
 async function load() {
   loading.value = true
   try {
-    const res = await graduationApi.page({ page: page.current, size: page.size, result: result.value || undefined })
+    const res = await graduationApi.page({
+      page: page.current,
+      size: page.size,
+      status: status.value || undefined,
+      keyword: keyword.value || undefined
+    })
     rows.value = res.records
     page.total = res.total
   } finally {
@@ -307,7 +323,8 @@ async function batch() {
   running.value = true
   try {
     const r = await graduationApi.batch(form.majorId, form.grade)
-    ElMessage.success(`预审完成：共 ${r.total} 人，通过 ${r.pass}，未通过 ${r.fail}`)
+    ElMessage.success(`预审完成：共 ${r.total} 人，通过 ${r.pass}，未通过 ${r.fail}`
+      + (r.skipped ? `（其中 ${r.skipped} 人已人工审核，结果保持不变）` : ''))
     search()
   } finally {
     running.value = false
@@ -317,7 +334,7 @@ async function batch() {
 async function exportExcel() {
   exporting.value = true
   try {
-    const res = await exportApi.graduation({ result: result.value || undefined })
+    const res = await exportApi.graduation({ status: status.value || undefined, keyword: keyword.value || undefined })
     saveBlobResponse(res, '毕业审核结果.xlsx')
     ElMessage.success('已开始下载')
   } finally {
