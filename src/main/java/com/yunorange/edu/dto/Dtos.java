@@ -189,7 +189,8 @@ public final class Dtos {
 
     public record GraduationRow(Long id, Long studentId, String studentNo, String studentName,
                                 String majorName, Integer grade, String result, String failReason,
-                                Double totalCredit, Double gpa, String auditTime) {
+                                Double totalCredit, Double gpa, String auditTime,
+                                String auditMode, String auditor, String auditNote) {
     }
 
     /* ==================== 预警 ==================== */
@@ -202,6 +203,22 @@ public final class Dtos {
 
     /** 批量毕业预审的执行结果，用于前端弹窗展示 */
     public record BatchResult(String planName, int total, int pass, int fail) {
+    }
+
+    /** 手动毕业审核：按学号核对是否达到毕业要求 */
+    public record GraduationCheckPreview(Long studentId, String studentNo, String studentName,
+                                         String majorName, Integer grade, String planName,
+                                         Double requiredCredit, Double earnedCredit,
+                                         Double earnedRequired, Double requiredRequired,
+                                         Double electiveRequired, Double electiveEarned,
+                                         Double gpa, Double minGpa,
+                                         String autoResult, String autoReason,
+                                         String latestResult, String latestAuditTime,
+                                         Integer archived) {
+    }
+
+    /** 手动毕业审核提交 */
+    public record GraduationManualRequest(String studentNo, String result, String reason) {
     }
 
     /* ==================== 驾驶舱 ==================== */

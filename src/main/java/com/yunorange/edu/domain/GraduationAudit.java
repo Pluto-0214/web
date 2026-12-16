@@ -44,4 +44,16 @@ public class GraduationAudit {
 
     @Column(name = "audit_time", nullable = false)
     private LocalDateTime auditTime = LocalDateTime.now();
+
+    /** AUTO=批量自动预审，MANUAL=人工手动审核 */
+    @Column(name = "audit_mode", nullable = false, length = 10)
+    private String auditMode = "AUTO";
+
+    /** 人工审核人（真实姓名） */
+    @Column(length = 50)
+    private String auditor;
+
+    /** 人工审核说明 */
+    @Column(name = "audit_note", length = 255)
+    private String auditNote;
 }

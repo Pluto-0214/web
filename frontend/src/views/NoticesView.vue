@@ -66,7 +66,8 @@ const TYPE_TEXT = {
   CHANGE_RESULT: '异动结果',
   WARNING: '学业预警',
   GRAD_APPEAL: '毕业申诉',
-  GRAD_APPEAL_RESULT: '申诉结果'
+  GRAD_APPEAL_RESULT: '申诉结果',
+  GRADUATION: '毕业审核'
 }
 const TYPE_TAG = {
   CHANGE_SUBMITTED: 'warning',
@@ -74,7 +75,8 @@ const TYPE_TAG = {
   CHANGE_RESULT: 'success',
   WARNING: 'danger',
   GRAD_APPEAL: 'warning',
-  GRAD_APPEAL_RESULT: 'success'
+  GRAD_APPEAL_RESULT: 'success',
+  GRADUATION: 'primary'
 }
 const typeText = (t) => TYPE_TEXT[t] || t
 const typeTag = (t) => TYPE_TAG[t] || 'info'

@@ -29,6 +29,22 @@ public class GraduationController {
         return ApiResponse.ok("预审完成", graduationService.batchAudit(majorId, grade));
     }
 
+    /** 手动审核：按学号核对某学生是否达到毕业要求（返回系统自动判定与明细） */
+    @GetMapping("/preview/{studentNo}")
+    @PreAuthorize("hasAuthority('graduation:audit')")
+    @Operation(summary = "手动审核：查询某学生是否达到毕业要求", description = "返回学分/绩点与四条规则的自动判定")
+    public ApiResponse<Dtos.GraduationCheckPreview> preview(@PathVariable String studentNo) {
+        return ApiResponse.ok(graduationService.preview(studentNo));
+    }
+
+    /** 手动审核毕业资格：结论与系统判定不一致时必须填写说明；结果通知学生 */
+    @PostMapping("/manual-audit")
+    @PreAuthorize("hasAuthority('graduation:audit')")
+    @Operation(summary = "手动毕业审核", description = "教务处/管理员按学号审核单个学生；覆盖该学生旧预审快照并通知学生")
+    public ApiResponse<Dtos.GraduationRow> manualAudit(@RequestBody Dtos.GraduationManualRequest req) {
+        return ApiResponse.ok("审核完成", graduationService.manualAudit(req));
+    }
+
     @GetMapping("/my")
     @PreAuthorize("hasAuthority('student:self')")
     @Operation(summary = "我的毕业预审结果", description = "学生只能看自己的")

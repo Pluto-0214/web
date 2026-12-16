@@ -192,22 +192,7 @@ public class GraduationService {
         int pass = 0, fail = 0;
         for (Student s : students) {
             Dtos.CreditSummary cs = creditService.summary(s.getId());
-            List<String> reasons = new ArrayList<>();
-
-            if (cs.earnedCredit() < cs.requiredCredit()) {
-                reasons.add("总学分不足（" + cs.earnedCredit() + "/" + cs.requiredCredit() + "）");
-            }
-            if (cs.earnedRequired() < cs.requiredRequired()) {
-                reasons.add("必修学分不足（" + cs.earnedRequired() + "/" + cs.requiredRequired() + "）");
-            }
-            double needElective = plan.getElectiveCredit().doubleValue();
-            double gotElective = Math.max(0, cs.earnedCredit() - cs.earnedRequired());
-            if (gotElective < needElective) {
-                reasons.add("选修学分不足（" + CreditService.round2(gotElective) + "/" + needElective + "）");
-            }
-            if (cs.gpa() < plan.getMinGpa().doubleValue()) {
-                reasons.add("平均绩点不足（" + cs.gpa() + "/" + plan.getMinGpa() + "）");
-            }
+            List<String> reasons = ruleReasons(cs, plan);
 
             GraduationAudit a = new GraduationAudit();
             a.setStudent(s);
@@ -225,6 +210,144 @@ public class GraduationService {
             }
         }
         return new Dtos.BatchResult(plan.getPlanName(), students.size(), pass, fail);
+    }
+
+    /* ==================== 手动审核单个学生 ==================== */
+
+    /** 与批量预审完全相同的四条规则，供批量预审与手动审核共用 */
+    private List<String> ruleReasons(Dtos.CreditSummary cs, TrainingPlan plan) {
+        List<String> reasons = new ArrayList<>();
+        if (cs.earnedCredit() < cs.requiredCredit()) {
+            reasons.add("总学分不足（" + cs.earnedCredit() + "/" + cs.requiredCredit() + "）");
+        }
+        if (cs.earnedRequired() < cs.requiredRequired()) {
+            reasons.add("必修学分不足（" + cs.earnedRequired() + "/" + cs.requiredRequired() + "）");
+        }
+        double needElective = plan.getElectiveCredit().doubleValue();
+        double gotElective = Math.max(0, cs.earnedCredit() - cs.earnedRequired());
+        if (gotElective < needElective) {
+            reasons.add("选修学分不足（" + CreditService.round2(gotElective) + "/" + needElective + "）");
+        }
+        if (cs.gpa() < plan.getMinGpa().doubleValue()) {
+            reasons.add("平均绩点不足（" + cs.gpa() + "/" + plan.getMinGpa() + "）");
+        }
+        return reasons;
+    }
+
+    /** 按学号取学生并校验院系数据范围 */
+    private Student requireStudent(String studentNo) {
+        if (!StringUtils.hasText(studentNo)) {
+            throw new BusinessException("请输入学号");
+        }
+        Student s = studentRepository.findByStudentNo(studentNo.trim())
+                .orElseThrow(() -> new BusinessException(404, "学生不存在：" + studentNo));
+        Long scoped = scopeHelper.deptId();
+        if (scoped != null && (s.getClassInfo() == null || s.getClassInfo().getMajor() == null
+                || s.getClassInfo().getMajor().getDept() == null
+                || !scoped.equals(s.getClassInfo().getMajor().getDept().getId()))) {
+            throw new BusinessException(403, "只能审核本院学生");
+        }
+        return s;
+    }
+
+    /** 该学生专业年级的培养方案 */
+    private TrainingPlan requirePlan(Student s) {
+        Long majorId = s.getClassInfo() == null || s.getClassInfo().getMajor() == null
+                ? null : s.getClassInfo().getMajor().getId();
+        return planRepository.findByMajor_IdAndGrade(majorId, s.getEnrollYear())
+                .orElseThrow(() -> new BusinessException(409,
+                        "该学生所在专业年级（" + s.getEnrollYear() + " 级）还没有配置培养方案，无法审核"));
+    }
+
+    /** 手动审核：查询某学生的学分/绩点并给出系统判定，供教务确认 */
+    @Transactional(readOnly = true)
+    public Dtos.GraduationCheckPreview preview(String studentNo) {
+        Student s = requireStudent(studentNo);
+        TrainingPlan plan = requirePlan(s);
+        Dtos.CreditSummary cs = creditService.summary(s.getId());
+        List<String> reasons = ruleReasons(cs, plan);
+        String auto = reasons.isEmpty() ? "PASS" : "FAIL";
+        String autoReason = reasons.isEmpty() ? null : truncate(String.join("；", reasons), 250);
+        List<GraduationAudit> hist = auditRepository.findByStudent_IdOrderByAuditTimeDesc(s.getId());
+        GraduationAudit latest = hist.isEmpty() ? null : hist.get(0);
+        double needElective = plan.getElectiveCredit().doubleValue();
+        double gotElective = Math.max(0, cs.earnedCredit() - cs.earnedRequired());
+        return new Dtos.GraduationCheckPreview(s.getId(), s.getStudentNo(), s.getName(),
+                s.getClassInfo() == null || s.getClassInfo().getMajor() == null ? null
+                        : s.getClassInfo().getMajor().getMajorName(),
+                s.getEnrollYear(), plan.getPlanName(),
+                cs.requiredCredit(), cs.earnedCredit(),
+                cs.requiredRequired(), cs.earnedRequired(),
+                needElective, CreditService.round2(gotElective),
+                cs.gpa(), plan.getMinGpa().doubleValue(),
+                auto, autoReason,
+                latest == null ? null : latest.getResult(),
+                latest == null || latest.getAuditTime() == null ? null : TIME_FMT.format(latest.getAuditTime()),
+                s.getArchived() == null ? 0 : s.getArchived());
+    }
+
+    /** 手动审核：写入一条 MANUAL 结论覆盖该学生旧快照，并通知学生 */
+    @Transactional
+    public Dtos.GraduationRow manualAudit(Dtos.GraduationManualRequest req) {
+        if (req == null) {
+            throw new BusinessException("请填写审核信息");
+        }
+        Student s = requireStudent(req.studentNo());
+        TrainingPlan plan = requirePlan(s);
+        String result = req.result() == null ? "" : req.result().toUpperCase();
+        if (!"PASS".equals(result) && !"FAIL".equals(result)) {
+            throw new BusinessException("审核结论只能是「通过」或「未通过」");
+        }
+        Dtos.CreditSummary cs = creditService.summary(s.getId());
+        List<String> reasons = ruleReasons(cs, plan);
+        String auto = reasons.isEmpty() ? "PASS" : "FAIL";
+        String autoReason = reasons.isEmpty() ? null : truncate(String.join("；", reasons), 250);
+        String note = req.reason() == null ? "" : req.reason().trim();
+        if (!result.equals(auto) && !StringUtils.hasText(note)) {
+            throw new BusinessException(409, "审核结论与系统判定（" + ("PASS".equals(auto) ? "通过" : "未通过")
+                    + "）不一致，请填写人工审核说明");
+        }
+        if (note.length() > 240) {
+            note = note.substring(0, 240);
+        }
+        // 保留原记录 id（学生的申诉可能引用旧的预审记录），就地更新为该学生的最新结论；
+        // 没有旧记录时才新建，避免删除旧快照触发申诉外键冲突。
+        List<GraduationAudit> hist = auditRepository.findByStudent_IdOrderByAuditTimeDesc(s.getId());
+        GraduationAudit a = hist.isEmpty() ? new GraduationAudit() : hist.get(0);
+        if (hist.isEmpty()) {
+            a.setStudent(s);
+        }
+        a.setPlan(plan);
+        a.setResult(result);
+        a.setAuditTime(java.time.LocalDateTime.now());
+        // 通过时清空未通过原因；不通过时保留规则原因（规则全达标则用说明）
+        a.setFailReason("PASS".equals(result) ? null
+                : (StringUtils.hasText(autoReason) ? autoReason : (StringUtils.hasText(note) ? note : "人工审核未通过")));
+        a.setTotalCredit(BigDecimal.valueOf(cs.earnedCredit()).setScale(1, RoundingMode.HALF_UP));
+        a.setGpa(BigDecimal.valueOf(cs.gpa()).setScale(2, RoundingMode.HALF_UP));
+        a.setAuditMode("MANUAL");
+        a.setAuditor(currentUser.get().getRealName());
+        a.setAuditNote(StringUtils.hasText(note) ? note : null);
+        auditRepository.save(a);
+
+        // 通知学生本人（点通知可进入「我的毕业预审」）
+        if (s.getUserId() != null) {
+            StringBuilder content = new StringBuilder();
+            content.append("审核人：").append(currentUser.get().getRealName()).append("。");
+            if (StringUtils.hasText(note)) {
+                content.append("说明：").append(note).append("。");
+            }
+            if ("FAIL".equals(result) && StringUtils.hasText(autoReason)) {
+                content.append("未达标项：").append(autoReason);
+            }
+            if ("PASS".equals(result)) {
+                content.append("已达毕业要求。");
+            }
+            notificationService.notifyUser(s.getUserId(), "GRADUATION",
+                    "毕业审核结果：" + ("PASS".equals(result) ? "通过" : "未通过"),
+                    content.toString(), "GRADUATION", a.getId());
+        }
+        return toRow(a);
     }
 
     @Transactional(readOnly = true)
@@ -274,7 +397,8 @@ public class GraduationService {
                 a.getPlan().getMajor().getMajorName(), a.getPlan().getGrade(), a.getResult(), a.getFailReason(),
                 a.getTotalCredit() == null ? null : a.getTotalCredit().doubleValue(),
                 a.getGpa() == null ? null : a.getGpa().doubleValue(),
-                a.getAuditTime() == null ? null : TIME_FMT.format(a.getAuditTime()));
+                a.getAuditTime() == null ? null : TIME_FMT.format(a.getAuditTime()),
+                a.getAuditMode(), a.getAuditor(), a.getAuditNote());
     }
 
     private static String truncate(String s, int max) {

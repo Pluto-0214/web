@@ -49,6 +49,8 @@ export const creditApi = {
 /** 毕业审核 */
 export const graduationApi = {
   batch: (majorId, grade) => http.post(`/graduation/audit/batch?majorId=${majorId}&grade=${grade}`),
+  preview: (studentNo) => http.get(`/graduation/preview/${encodeURIComponent(studentNo)}`),
+  manualAudit: (body) => http.post('/graduation/manual-audit', body),
   page: (params) => http.get('/graduation/page', { params }),
   my: () => http.get('/graduation/my'),
   submitAppeal: (body) => http.post('/graduation/appeals', body),

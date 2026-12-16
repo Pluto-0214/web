@@ -9,6 +9,7 @@
         <el-option :label="'2024 级'" :value="2024" />
       </el-select>
       <el-button type="warning" :loading="running" @click="batch">批量预审</el-button>
+      <el-button type="primary" @click="openManual">审核</el-button>
       <el-button :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <div style="flex: 1"></div>
       <el-select v-model="result" placeholder="全部结论" clearable style="width: 130px" @change="search">
@@ -51,6 +52,19 @@
         <el-table-column label="未通过原因" min-width="260">
           <template #default="{ row }">
             <span class="tiny">{{ dash(row.failReason) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="方式" width="120">
+          <template #default="{ row }">
+            <el-tag :type="row.auditMode === 'MANUAL' ? 'warning' : 'info'" effect="plain" size="small">
+              {{ row.auditMode === 'MANUAL' ? '人工审核' : '自动预审' }}
+            </el-tag>
+            <div v-if="row.auditor" class="tiny">{{ row.auditor }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="人工说明" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="tiny">{{ dash(row.auditNote) }}</span>
           </template>
         </el-table-column>
         <el-table-column prop="auditTime" label="审核时间" width="160" />
@@ -108,6 +122,53 @@
       </div>
     </div>
 
+    <el-dialog v-model="manualVisible" title="手动审核毕业资格" width="680px">
+      <div style="display: flex; gap: 10px">
+        <el-input v-model="manual.studentNo" placeholder="输入学号后点查询（如 2023010101）" @keyup.enter="doPreview" />
+        <el-button type="primary" :loading="previewing" @click="doPreview">查询</el-button>
+      </div>
+      <template v-if="preview">
+        <el-descriptions :column="2" border size="small" style="margin-top: 14px">
+          <el-descriptions-item label="学生">{{ preview.studentName }}（{{ preview.studentNo }}）</el-descriptions-item>
+          <el-descriptions-item label="专业年级">{{ preview.majorName }} · {{ preview.grade }} 级</el-descriptions-item>
+          <el-descriptions-item label="培养方案">{{ preview.planName }}</el-descriptions-item>
+          <el-descriptions-item label="学籍归档">{{ preview.archived === 1 ? '已归档（只读）' : '未归档' }}</el-descriptions-item>
+          <el-descriptions-item label="总学分">{{ preview.earnedCredit }} / 要求 {{ preview.requiredCredit }}</el-descriptions-item>
+          <el-descriptions-item label="必修学分">{{ preview.earnedRequired }} / 要求 {{ preview.requiredRequired }}</el-descriptions-item>
+          <el-descriptions-item label="选修学分">{{ preview.electiveEarned }} / 要求 {{ preview.electiveRequired }}</el-descriptions-item>
+          <el-descriptions-item label="平均绩点">{{ preview.gpa }} / 最低 {{ preview.minGpa }}</el-descriptions-item>
+          <el-descriptions-item label="系统判定" :span="2">
+            <el-tag :type="preview.autoResult === 'PASS' ? 'success' : 'danger'" effect="light" round>
+              {{ preview.autoResult === 'PASS' ? '达标（通过）' : '未达标（未通过）' }}
+            </el-tag>
+            <span v-if="preview.autoReason" class="tiny" style="margin-left: 8px">{{ preview.autoReason }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="上次审核" :span="2">
+            <template v-if="preview.latestResult">
+              {{ preview.latestResult === 'PASS' ? '通过' : '未通过' }} · {{ preview.latestAuditTime }}
+            </template>
+            <span v-else class="tiny">尚未审核过</span>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-form style="margin-top: 14px" label-width="90px">
+          <el-form-item label="审核结论">
+            <el-radio-group v-model="manual.result">
+              <el-radio-button label="PASS">通过</el-radio-button>
+              <el-radio-button label="FAIL">未通过</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="审核说明">
+            <el-input v-model="manual.reason" type="textarea" :rows="2"
+                      :placeholder="manual.result !== preview.autoResult ? '与系统判定不一致，必须填写人工审核说明' : '可留空；审核说明与结论会一起通知学生'" />
+          </el-form-item>
+        </el-form>
+      </template>
+      <template #footer>
+        <el-button @click="manualVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" :disabled="!preview" @click="confirmManual">提交审核</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="appealVisible" title="处理预审申诉" width="560px">
       <el-descriptions :column="1" border size="small">
         <el-descriptions-item label="学生">{{ appealCurrent?.studentName }}（{{ appealCurrent?.studentNo }}）</el-descriptions-item>
@@ -154,6 +215,46 @@ const appealVisible = ref(false)
 const appealForm = reactive({ status: '已受理', reply: '' })
 const appealCurrent = ref(null)
 const saving = ref(false)
+const manualVisible = ref(false)
+const previewing = ref(false)
+const preview = ref(null)
+const manual = reactive({ studentNo: '', result: 'PASS', reason: '' })
+
+function openManual() {
+  preview.value = null
+  manual.studentNo = ''
+  manual.result = 'PASS'
+  manual.reason = ''
+  manualVisible.value = true
+}
+
+async function doPreview() {
+  if (!manual.studentNo.trim()) return ElMessage.warning('请输入学号')
+  previewing.value = true
+  try {
+    preview.value = await graduationApi.preview(manual.studentNo.trim())
+    manual.result = preview.value.autoResult
+    manual.reason = ''
+  } finally {
+    previewing.value = false
+  }
+}
+
+async function confirmManual() {
+  if (!preview.value) return
+  if (manual.result !== preview.value.autoResult && !manual.reason.trim()) {
+    return ElMessage.warning('审核结论与系统判定不一致，请填写人工审核说明')
+  }
+  saving.value = true
+  try {
+    await graduationApi.manualAudit({ studentNo: preview.value.studentNo, result: manual.result, reason: manual.reason })
+    ElMessage.success('审核完成，结果已通知学生')
+    manualVisible.value = false
+    load()
+  } finally {
+    saving.value = false
+  }
+}
 
 async function loadAppeals() {
   appealLoading.value = true
