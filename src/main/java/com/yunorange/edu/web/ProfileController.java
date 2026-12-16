@@ -23,7 +23,7 @@ public class ProfileController {
     }
 
     @GetMapping("/me")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAuthority('profile:view')")
     @Operation(summary = "我的信息", description = "辅导员返回管理班级，任课老师返回任教课程，学生返回本人学籍")
     public ApiResponse<Dtos.ProfileInfo> me() {
         return ApiResponse.ok(profileService.me());
