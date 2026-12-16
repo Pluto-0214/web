@@ -190,7 +190,7 @@ public class StatusChangeService {
         return toRow(c);
     }
 
-    /** 学生提交：DRAFT → PENDING_TEACHER，同时通知辅导员与教务处 */
+    /** 学生提交：DRAFT → PENDING_TEACHER，只提醒当前环节的审核人，并同步告知学生 */
     @Transactional
     public Dtos.StatusChangeRow submit(Long id) {
         StudentStatusChange c = get(id);
@@ -205,13 +205,23 @@ public class StatusChangeService {
         changeRepository.save(c);
 
         Student s = c.getStudent();
+        Long studentUserId = studentUserId(s);
+        Long deptId = s.getClassInfo().getMajor().getDept().getId();
         if (teacherStage) {
+            // 当前环节是辅导员：只通知本班辅导员，教务处此时不提醒
             Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
             notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
                     "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+            notificationService.changeProgress(studentUserId, NotificationService.CHANGE_SUBMITTED,
+                    "你的" + c.getChangeType() + "申请已提交，等待辅导员审核",
+                    "当前状态：待辅导员审核。辅导员审核通过或驳回后会再次通知你。", c.getId());
         } else {
+            // 审批流配置关闭了辅导员环节：直接进入教务处，只通知教务 + 学生
             notificationService.notifyAllAffairs("CHANGE_SUBMITTED", s.getName() + " 提交了" + c.getChangeType() + "申请",
-                    "申请原因：" + c.getReason() + "。请在「异动审批」中终审。", "CHANGE", c.getId());
+                    "申请原因：" + c.getReason() + "。请在「异动审批」中终审。", "CHANGE", c.getId(), deptId);
+            notificationService.changeProgress(studentUserId, NotificationService.CHANGE_SUBMITTED,
+                    "你的" + c.getChangeType() + "申请已提交，等待教务处终审",
+                    "当前状态：待教务处终审（辅导员审核环节已关闭）。", c.getId());
         }
         return toRow(c);
     }
@@ -289,13 +299,20 @@ public class StatusChangeService {
         changeRepository.save(c);
 
         Student s = c.getStudent();
+        Long studentUserId = studentUserId(s);
+        Long deptId = s.getClassInfo().getMajor().getDept().getId();
         if ("APPROVED".equals(result)) {
+            // 辅导员通过后才通知教务处终审
             notificationService.changeTeacherPassed(s.getName(), c.getChangeType(), c.getId(),
-                    "辅导员 " + auditor + " 已通过，请教务处在「异动审批」中终审。");
+                    "辅导员 " + auditor + " 已通过，请教务处在「异动审批」中终审。", deptId);
+            notificationService.changeProgress(studentUserId, NotificationService.CHANGE_TEACHER_PASSED,
+                    "你的" + c.getChangeType() + "申请已通过辅导员审核，等待教务处终审",
+                    "当前状态：待教务处终审。教务处终审后会再次通知你。", c.getId());
         } else {
-            Long counselorUserId = teacherService.counselorUserIdOfClass(classId);
-            notificationService.changeResult(s.getName(), c.getChangeType(), "被辅导员驳回", c.getId(),
-                    studentUserId(s), counselorUserId, "驳回意见：" + req.opinion());
+            // 辅导员驳回：只通知学生本人，不需要提醒其他审核人
+            notificationService.changeProgress(studentUserId, NotificationService.CHANGE_RESULT,
+                    "你的" + c.getChangeType() + "申请被辅导员驳回",
+                    "驳回意见：" + req.opinion(), c.getId());
         }
         return toRow(c);
     }
@@ -353,6 +370,10 @@ public class StatusChangeService {
         c.setArchiveTime(LocalDateTime.now());
         c.setVersion(c.getVersion() + 1);
         changeRepository.save(c);
+        Student s = c.getStudent();
+        notificationService.changeProgress(studentUserId(s), NotificationService.CHANGE_RESULT,
+                "你的" + c.getChangeType() + "申请已归档",
+                "当前状态：已归档，异动流程结束。", c.getId());
         return toRow(c);
     }
 

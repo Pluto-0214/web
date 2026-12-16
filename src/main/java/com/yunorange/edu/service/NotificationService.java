@@ -20,9 +20,12 @@ import java.util.List;
  *
  * <p>通知由业务事件触发，不单独建消息队列：</p>
  * <ul>
- *   <li>学生提交异动 → 通知本班辅导员 + 全部教务管理员；</li>
- *   <li>辅导员通过 → 通知全部教务管理员；</li>
+ *   <li>学生提交异动 → 只通知本班辅导员（教务处不提醒）；</li>
+ *   <li>辅导员通过 → 只通知教务处（有该学生院系范围的教务账号）；</li>
+ *   <li>辅导员驳回 → 只通知学生本人；</li>
  *   <li>教务处终审（通过/驳回）→ 通知学生本人 + 本班辅导员；</li>
+ *   <li>归档 → 通知学生本人；</li>
+ *   <li>每一个审批状态变化都会单独通知学生本人。</li>
  *   <li>生成学业预警 → 通知学生本人 + 本班辅导员。</li>
  * </ul>
  */
@@ -94,20 +97,26 @@ public class NotificationService {
 
     /* ==================== 供业务调用的推送方法 ==================== */
 
-    /** 学生提交异动 → 辅导员 + 教务处 */
+    /** 学生提交异动 → 只通知本班辅导员（教务处等辅导员审核通过后再提醒） */
     @Transactional
     public void changeSubmitted(String studentName, String changeType, Long changeId,
                                 Long counselorUserId, String content) {
         push(counselorUserId, CHANGE_SUBMITTED, studentName + " 提交了" + changeType + "申请",
                 content, "CHANGE", changeId);
-        pushAllAffairs(CHANGE_SUBMITTED, studentName + " 提交了" + changeType + "申请", content, changeId);
     }
 
-    /** 辅导员通过 → 教务处 */
+    /** 辅导员通过 → 通知教务处（只有一个学生院系范围的教务） */
     @Transactional
-    public void changeTeacherPassed(String studentName, String changeType, Long changeId, String content) {
+    public void changeTeacherPassed(String studentName, String changeType, Long changeId, String content,
+                                    Long deptId) {
         pushAllAffairs(CHANGE_TEACHER_PASSED, studentName + " 的" + changeType + "申请已由辅导员通过",
-                content, changeId);
+                content, changeId, deptId);
+    }
+
+    /** 按审批进度通知学生本人（提交、辅导员通过/驳回、终审、归档） */
+    @Transactional
+    public void changeProgress(Long studentUserId, String type, String title, String content, Long changeId) {
+        push(studentUserId, type, title, content, "CHANGE", changeId);
     }
 
     /** 教务处终审 → 学生 + 辅导员 */
@@ -143,11 +152,24 @@ public class NotificationService {
         }
     }
 
+    /** 通用推送：给教务管理员，但只发给不限院系或属于该院系的教务 */
+    @Transactional
+    public void notifyAllAffairs(String type, String title, String content, String refType, Long refId,
+                                 Long deptId) {
+        for (SysUser u : userRepository.findByRoleCode("AFFAIRS")) {
+            if (deptId == null || u.getDeptId() == null || deptId.equals(u.getDeptId())) {
+                push(u.getId(), type, title, content, refType, refId);
+            }
+        }
+    }
+
     /* ==================== 内部实现 ==================== */
 
-    private void pushAllAffairs(String type, String title, String content, Long refId) {
+    private void pushAllAffairs(String type, String title, String content, Long refId, Long deptId) {
         for (SysUser u : userRepository.findByRoleCode("AFFAIRS")) {
-            push(u.getId(), type, title, content, "CHANGE", refId);
+            if (deptId == null || u.getDeptId() == null || deptId.equals(u.getDeptId())) {
+                push(u.getId(), type, title, content, "CHANGE", refId);
+            }
         }
     }
 
