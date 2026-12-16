@@ -58,7 +58,7 @@ public class CreditService {
 
         // 同一门课可能有正考/补考多条记录，取最高分作为该课程的有效成绩
         Map<Long, Score> bestByCourse = new HashMap<>();
-        for (Score s : scoreRepository.findByStudentIdWithCourse(studentId)) {
+        for (Score s : scoreRepository.findByStudentIdWithCoursePublished(studentId)) {
             bestByCourse.merge(s.getCourse().getId(), s,
                     (a, b) -> b.getTotalScore() > a.getTotalScore() ? b : a);
         }

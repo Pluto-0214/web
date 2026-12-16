@@ -24,13 +24,16 @@ public class MetaService {
     private final MajorRepository majorRepository;
     private final ClassInfoRepository classInfoRepository;
     private final ScoreRepository scoreRepository;
+    private final com.yunorange.edu.repository.CourseRepository courseRepository;
 
     public MetaService(DepartmentRepository deptRepository, MajorRepository majorRepository,
-                       ClassInfoRepository classInfoRepository, ScoreRepository scoreRepository) {
+                       ClassInfoRepository classInfoRepository, ScoreRepository scoreRepository,
+                       com.yunorange.edu.repository.CourseRepository courseRepository) {
         this.deptRepository = deptRepository;
         this.majorRepository = majorRepository;
         this.classInfoRepository = classInfoRepository;
         this.scoreRepository = scoreRepository;
+        this.courseRepository = courseRepository;
     }
 
     @Transactional(readOnly = true)
@@ -44,9 +47,12 @@ public class MetaService {
         List<Dtos.Option> classes = classInfoRepository.findAllWithMajor().stream()
                 .map(c -> new Dtos.Option(c.getId(), c.getClassName(), majorOf(c))).toList();
 
+        List<Dtos.Option> courses = courseRepository.findAllByOrderByIdAsc().stream()
+                .map(c -> new Dtos.Option(c.getId(), c.getCourseName(), null)).toList();
+
         return new Dtos.MetaData(depts, majors, classes,
                 List.of("休学", "复学", "转专业", "退学"),
-                scoreRepository.findDistinctSemesters());
+                scoreRepository.findDistinctSemesters(), courses);
     }
 
     private Long majorOf(ClassInfo c) {

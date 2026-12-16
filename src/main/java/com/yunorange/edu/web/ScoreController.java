@@ -71,6 +71,14 @@ public class ScoreController {
         return ApiResponse.ok(scoreService.logs(scoreId));
     }
 
+    @PostMapping("/publish")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @Operation(summary = "发布 / 取消发布成绩", description = "按课程 + 学期批量操作；发布后学生端才可见")
+    public ApiResponse<Integer> publish(@RequestBody Dtos.PublishRequest req) {
+        int n = scoreService.publish(req.courseId(), req.semester(), req.published());
+        return ApiResponse.ok("已更新 " + n + " 条成绩", n);
+    }
+
     @GetMapping("/page")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
     @Operation(summary = "成绩查询", description = "辅导员只看本班；教务可看全部")

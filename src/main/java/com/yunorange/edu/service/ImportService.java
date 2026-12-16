@@ -232,7 +232,8 @@ public class ImportService {
                     }
 
                     Optional<Score> exist = scoreRepository
-                            .findByStudent_IdAndCourse_IdAndSemester(student.getId(), course.getId(), semester);
+                            .findByStudent_IdAndCourse_IdAndSemesterAndExamType(
+                                    student.getId(), course.getId(), semester, type);
                     if (exist.isPresent()) {
                         // 已有成绩 → 走改分（会留痕），而不是报错
                         scoreService.saveScore(exist.get().getId(), score);

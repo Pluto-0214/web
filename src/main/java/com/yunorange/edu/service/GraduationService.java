@@ -2,6 +2,7 @@ package com.yunorange.edu.service;
 
 import com.yunorange.edu.common.BusinessException;
 import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.domain.GraduationAppeal;
 import com.yunorange.edu.domain.GraduationAudit;
 import com.yunorange.edu.domain.Student;
 import com.yunorange.edu.domain.TrainingPlan;
@@ -47,13 +48,120 @@ public class GraduationService {
     private final TrainingPlanRepository planRepository;
     private final StudentRepository studentRepository;
     private final CreditService creditService;
+    private final com.yunorange.edu.repository.GraduationAppealRepository appealRepository;
+    private final NotificationService notificationService;
+    private final CurrentUser currentUser;
 
     public GraduationService(GraduationAuditRepository auditRepository, TrainingPlanRepository planRepository,
-                             StudentRepository studentRepository, CreditService creditService) {
+                             StudentRepository studentRepository, CreditService creditService,
+                             com.yunorange.edu.repository.GraduationAppealRepository appealRepository,
+                             NotificationService notificationService, CurrentUser currentUser) {
         this.auditRepository = auditRepository;
         this.planRepository = planRepository;
         this.studentRepository = studentRepository;
         this.creditService = creditService;
+        this.appealRepository = appealRepository;
+        this.notificationService = notificationService;
+        this.currentUser = currentUser;
+    }
+
+    /* ==================== 学生查看预审结果与申诉 ==================== */
+
+    @Transactional(readOnly = true)
+    public List<Dtos.GraduationRow> myRows() {
+        Student s = currentStudent();
+        return auditRepository.findByStudent_IdOrderByAuditTimeDesc(s.getId()).stream().map(this::toRow).toList();
+    }
+
+    @Transactional
+    public Dtos.GraduationAppealRow submitAppeal(Dtos.GraduationAppealRequest req) {
+        Student s = currentStudent();
+        if (req == null || req.auditId() == null) {
+            throw new BusinessException("请选择要申诉的预审记录");
+        }
+        if (!StringUtils.hasText(req.reason()) || req.reason().trim().length() < 5) {
+            throw new BusinessException("申诉理由至少 5 个字");
+        }
+        GraduationAudit a = auditRepository.findById(req.auditId())
+                .orElseThrow(() -> new BusinessException("预审记录不存在"));
+        if (a.getStudent() == null || !a.getStudent().getId().equals(s.getId())) {
+            throw new BusinessException(403, "只能对自己的预审结果申诉");
+        }
+        if ("PASS".equals(a.getResult())) {
+            throw new BusinessException("预审已通过，无需申诉");
+        }
+        if (appealRepository.existsByAuditIdAndStudentIdAndStatusIn(a.getId(), s.getId(), List.of("待处理", "已受理"))) {
+            throw new BusinessException(409, "这条预审结果已有处理中的申诉，请等待回复");
+        }
+        GraduationAppeal ap = new GraduationAppeal();
+        ap.setAuditId(a.getId());
+        ap.setStudentId(s.getId());
+        ap.setReason(req.reason().trim());
+        appealRepository.save(ap);
+        notificationService.notifyAllAffairs("GRAD_APPEAL", s.getName() + " 对毕业预审结果提出申诉",
+                "申诉理由：" + ap.getReason() + "。请在「毕业审核」页处理。", "GRADUATION", ap.getId());
+        return toAppealRow(ap);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Dtos.GraduationAppealRow> myAppeals() {
+        Student s = currentStudent();
+        return appealRepository.findByStudentIdOrderByCreatedAtDesc(s.getId()).stream()
+                .map(this::toAppealRow).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResult<Dtos.GraduationAppealRow> appealPage(int page, int size, String status) {
+        int safePage = Math.max(page, 1);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        org.springframework.data.domain.Pageable pageable =
+                PageRequest.of(safePage - 1, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<GraduationAppeal> data = StringUtils.hasText(status)
+                ? appealRepository.findByStatusOrderByCreatedAtDesc(status, pageable)
+                : appealRepository.findAllByOrderByCreatedAtDesc(pageable);
+        List<Dtos.GraduationAppealRow> rows = data.getContent().stream().map(this::toAppealRow).toList();
+        return PageResult.of(rows, data.getTotalElements(), safePage, safeSize);
+    }
+
+    @Transactional
+    public void handleAppeal(Long id, Dtos.AppealHandleRequest req, String handler) {
+        GraduationAppeal ap = appealRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("申诉不存在：" + id));
+        if (!"待处理".equals(ap.getStatus())) {
+            throw new BusinessException(409, "该申诉已处理，无需重复操作");
+        }
+        String st = req == null ? null : req.status();
+        if (!"已受理".equals(st) && !"已驳回".equals(st)) {
+            throw new BusinessException("处理结果只能是「已受理」或「已驳回」");
+        }
+        if (!StringUtils.hasText(req.reply())) {
+            throw new BusinessException("请填写回复内容");
+        }
+        ap.setStatus(st);
+        ap.setReply(req.reply().trim().length() > 480 ? req.reply().trim().substring(0, 480) : req.reply().trim());
+        ap.setHandledBy(handler);
+        ap.setHandledAt(java.time.LocalDateTime.now());
+        appealRepository.save(ap);
+        Student s = studentRepository.findById(ap.getStudentId()).orElse(null);
+        if (s != null) {
+            notificationService.notifyUser(s.getUserId(), "GRAD_APPEAL_RESULT",
+                    "你的毕业预审申诉" + st, "教务处回复：" + ap.getReply(), "GRADUATION", ap.getId());
+        }
+    }
+
+    private Student currentStudent() {
+        return studentRepository.findByUserId(currentUser.id())
+                .orElseThrow(() -> new BusinessException("当前账号没有关联学籍档案"));
+    }
+
+    private Dtos.GraduationAppealRow toAppealRow(GraduationAppeal ap) {
+        Student s = studentRepository.findById(ap.getStudentId()).orElse(null);
+        return new Dtos.GraduationAppealRow(ap.getId(), ap.getAuditId(), ap.getStudentId(),
+                s == null ? null : s.getStudentNo(), s == null ? null : s.getName(),
+                ap.getReason(), ap.getStatus(), ap.getReply(),
+                ap.getCreatedAt() == null ? null : TIME_FMT.format(ap.getCreatedAt()),
+                ap.getHandledBy(),
+                ap.getHandledAt() == null ? null : TIME_FMT.format(ap.getHandledAt()));
     }
 
     /** 按「专业 + 年级」批量预审 */

@@ -67,6 +67,68 @@
         />
       </div>
     </div>
+
+    <div class="card panel" style="margin-top: 14px">
+      <div style="display: flex; align-items: center; margin-bottom: 10px">
+        <h3 style="margin: 0">预审申诉处理</h3>
+        <span class="tiny" style="margin-left: auto">学生对未通过原因有异议时提交，回复会推送到学生通知中心</span>
+      </div>
+      <el-table :data="appeals" v-loading="appealLoading" stripe>
+        <el-table-column prop="createdAt" label="提交时间" width="160" />
+        <el-table-column label="学生" width="150">
+          <template #default="{ row }">
+            <div>{{ row.studentName }}</div>
+            <div class="tiny">{{ row.studentNo }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="reason" label="申诉理由" min-width="240" show-overflow-tooltip />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.status === '待处理' ? 'warning' : (row.status === '已受理' ? 'success' : 'danger')" effect="light" round>
+              {{ row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="reply" label="回复" min-width="200" show-overflow-tooltip />
+        <el-table-column label="操作" width="110" fixed="right">
+          <template #default="{ row }">
+            <el-button v-if="row.status === '待处理'" link type="primary" @click="openAppeal(row)">处理</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div style="display: flex; justify-content: flex-end; margin-top: 14px">
+        <el-pagination
+          v-model:current-page="appealPage.current"
+          :page-size="appealPage.size"
+          :total="appealPage.total"
+          layout="total, prev, pager, next"
+          background
+          @current-change="loadAppeals"
+        />
+      </div>
+    </div>
+
+    <el-dialog v-model="appealVisible" title="处理预审申诉" width="560px">
+      <el-descriptions :column="1" border size="small">
+        <el-descriptions-item label="学生">{{ appealCurrent?.studentName }}（{{ appealCurrent?.studentNo }}）</el-descriptions-item>
+        <el-descriptions-item label="申诉理由">{{ appealCurrent?.reason }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form style="margin-top: 14px" label-width="80px">
+        <el-form-item label="处理结果">
+          <el-radio-group v-model="appealForm.status">
+            <el-radio-button label="已受理">已受理</el-radio-button>
+            <el-radio-button label="已驳回">已驳回</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="回复">
+          <el-input v-model="appealForm.reply" type="textarea" :rows="3" placeholder="回复内容会推送给学生" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="appealVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="confirmAppeal">提交</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -85,6 +147,44 @@ const loading = ref(false)
 const running = ref(false)
 const page = reactive({ current: 1, size: 10, total: 0 })
 const exporting = ref(false)
+const appeals = ref([])
+const appealLoading = ref(false)
+const appealPage = reactive({ current: 1, size: 5, total: 0 })
+const appealVisible = ref(false)
+const appealForm = reactive({ status: '已受理', reply: '' })
+const appealCurrent = ref(null)
+const saving = ref(false)
+
+async function loadAppeals() {
+  appealLoading.value = true
+  try {
+    const res = await graduationApi.appealPage({ page: appealPage.current, size: appealPage.size })
+    appeals.value = res.records
+    appealPage.total = res.total
+  } finally {
+    appealLoading.value = false
+  }
+}
+
+function openAppeal(row) {
+  appealCurrent.value = row
+  appealForm.status = '已受理'
+  appealForm.reply = ''
+  appealVisible.value = true
+}
+
+async function confirmAppeal() {
+  if (!appealForm.reply.trim()) return ElMessage.warning('请填写回复内容')
+  saving.value = true
+  try {
+    await graduationApi.handleAppeal(appealCurrent.value.id, { ...appealForm })
+    ElMessage.success('已处理并通知学生')
+    appealVisible.value = false
+    loadAppeals()
+  } finally {
+    saving.value = false
+  }
+}
 
 async function load() {
   loading.value = true
@@ -129,5 +229,6 @@ onMounted(async () => {
   meta.majors = m.majors
   if (m.majors.length) form.majorId = m.majors[0].id
   load()
+  loadAppeals()
 })
 </script>

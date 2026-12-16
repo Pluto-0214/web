@@ -1,0 +1,35 @@
+ok: Score published 字段
+ok: ScoreRepository 新方法
+ok: CreditService published
+ok: WarningService 字段
+ok: WarningService 构造
+ok: WarningService 赋值
+ok: 预警规则一
+ok: 预警阈值比较
+ok: 删除硬编码学分差常量
+ok: 预警规则二
+ok: Dtos ScoreEntryRow
+ok: Dtos ScoreViewRow
+ok: Dtos MetaData/Setting/Appeal
+ok: ScoreService entryRows published
+ok: ScoreService saveScore 未发布
+ok: ScoreService saveScore 返回
+ok: ScoreService 多轮查重
+ok: ScoreService 新增未发布
+ok: ScoreService createScore 返回
+ok: ScoreService publish
+ok: noop
+ok: ScoreService page published
+ok: ScoreController publish
+ok: ImportService 多轮
+ok: MetaService 构造
+ok: MetaService 赋值
+ok: MetaService courses
+ok: GraduationAuditRepository my
+ok: NotificationService 通用推送
+ok: GraduationService 申诉
+ok: GraduationController 申诉
+ok: GraduationController import Operation
+ok: GraduationController import entity
+ok: 权限码 SETTING
+ok: ADMIN setting

@@ -76,7 +76,12 @@ public final class Dtos {
 
     /** 任课老师的录分行：只给学号与分数，不含姓名/班级/联系方式（对应「看不到学生信息」） */
     public record ScoreEntryRow(Long scoreId, Long courseId, String courseName, String studentNo,
-                                String semester, Double totalScore, Double gradePoint, Integer isPass) {
+                                String semester, Double totalScore, Double gradePoint, Integer isPass,
+                                Integer published) {
+    }
+
+    /** 发布/取消发布请求 */
+    public record PublishRequest(Long courseId, String semester, Boolean published) {
     }
 
     /** 单条成绩保存：传总评，绩点与是否通过与学分口径一致由后端重算 */
@@ -86,7 +91,7 @@ public final class Dtos {
     /** 辅导员/教务查看成绩：带学生姓名与班级 */
     public record ScoreViewRow(Long scoreId, String studentNo, String studentName, String className,
                                String courseNo, String courseName, String semester,
-                               Double totalScore, Double gradePoint, Integer isPass) {
+                               Double totalScore, Double gradePoint, Integer isPass, Integer published) {
     }
 
     /* ==================== 通知 ==================== */
@@ -177,7 +182,23 @@ public final class Dtos {
     /* ==================== 公共下拉数据 ==================== */
 
     public record MetaData(List<Option> depts, List<Option> majors, List<Option> classes,
-                           List<String> changeTypes, List<String> semesters) {
+                           List<String> changeTypes, List<String> semesters, List<Option> courses) {
+    }
+
+    /** 系统配置行 */
+    public record SettingRow(String key, String value, String description) {
+    }
+
+    /** 毕业预审申诉行 */
+    public record GraduationAppealRow(Long id, Long auditId, Long studentId, String studentNo,
+                                      String studentName, String reason, String status, String reply,
+                                      String createdAt, String handledBy, String handledAt) {
+    }
+
+    public record GraduationAppealRequest(Long auditId, String reason) {
+    }
+
+    public record AppealHandleRequest(String status, String reply) {
     }
 
     public record Option(Long id, String label, Long parentId) {

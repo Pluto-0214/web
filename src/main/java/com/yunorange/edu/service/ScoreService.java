@@ -89,7 +89,7 @@ public class ScoreService {
         return scoreRepository.findByCourseIdWithStudent(courseId).stream()
                 .map(s -> new Dtos.ScoreEntryRow(s.getId(), courseId, s.getCourse().getCourseName(),
                         s.getStudent().getStudentNo(), s.getSemester(),
-                        s.getTotalScore(), s.getGradePoint(), s.getIsPass()))
+                        s.getTotalScore(), s.getGradePoint(), s.getIsPass(), s.getPublished()))
                 .toList();
     }
 
@@ -109,6 +109,9 @@ public class ScoreService {
         s.setTotalScore(rounded);
         s.setGradePoint(pass ? CreditService.round2((rounded - 50) / 10.0) : 0);
         s.setIsPass(pass ? 1 : 0);
+        // 改分后必须先重新发布，学生端与结算口径才会看到
+        s.setPublished(0);
+        s.setPublishedAt(null);
         scoreRepository.save(s);
 
         // 留痕：只有分数真的变了才记，避免「点一次保存就多一条」
@@ -117,7 +120,8 @@ public class ScoreService {
         }
 
         return new Dtos.ScoreEntryRow(s.getId(), s.getCourse().getId(), s.getCourse().getCourseName(),
-                s.getStudent().getStudentNo(), s.getSemester(), s.getTotalScore(), s.getGradePoint(), s.getIsPass());
+                s.getStudent().getStudentNo(), s.getSemester(), s.getTotalScore(), s.getGradePoint(),
+                s.getIsPass(), s.getPublished());
     }
 
     /** 新增成绩行（转专业补修、重修等没有原始记录时） */
@@ -135,8 +139,10 @@ public class ScoreService {
                 .orElseThrow(() -> new BusinessException("学号不存在：" + req.studentNo()));
         var course = courseRepository.findById(req.courseId())
                 .orElseThrow(() -> new BusinessException("课程不存在：" + req.courseId()));
-        if (scoreRepository.existsByStudent_IdAndCourse_IdAndSemester(student.getId(), course.getId(), semester)) {
-            throw new BusinessException(409, "该学生在该学期已有这门课的成绩，请直接修改原记录");
+        String examType = StringUtils.hasText(req.examType()) ? req.examType() : "正考";
+        if (scoreRepository.existsByStudent_IdAndCourse_IdAndSemesterAndExamType(
+                student.getId(), course.getId(), semester, examType)) {
+            throw new BusinessException(409, "该学生在该学期已有这门课的" + examType + "成绩，请直接修改原记录");
         }
 
         Score s = new Score();
@@ -148,12 +154,14 @@ public class ScoreService {
         s.setTotalScore(rounded);
         s.setGradePoint(pass ? CreditService.round2((rounded - 50) / 10.0) : 0);
         s.setIsPass(pass ? 1 : 0);
-        s.setExamType(StringUtils.hasText(req.examType()) ? req.examType() : "正考");
+        s.setExamType(examType);
+        s.setPublished(0);
         scoreRepository.save(s);
         log(s, "CREATE", null, rounded);
 
         return new Dtos.ScoreEntryRow(s.getId(), course.getId(), course.getCourseName(),
-                student.getStudentNo(), semester, s.getTotalScore(), s.getGradePoint(), s.getIsPass());
+                student.getStudentNo(), semester, s.getTotalScore(), s.getGradePoint(), s.getIsPass(),
+                s.getPublished());
     }
 
     /** 删除成绩行（只删自己课程的） */
@@ -164,6 +172,22 @@ public class ScoreService {
         checkMyCourse(s.getCourse().getId());
         log(s, "DELETE", s.getTotalScore(), null);
         scoreRepository.delete(s);
+    }
+
+    /**
+     * 批量发布 / 取消发布：按课程 + 学期，只有教务与管理员可以操作。
+     * 未发布期间学生端（我的学籍 / 成绩单）看不到，学分、GPA、预警、毕业预审也不计入。
+     */
+    @Transactional
+    public int publish(Long courseId, String semester, Boolean published) {
+        if (!currentUser.isAdminOrAffairs()) {
+            throw new BusinessException(403, "只有教务处或管理员可以发布成绩");
+        }
+        if (courseId == null || !StringUtils.hasText(semester)) {
+            throw new BusinessException("请选择课程与学期");
+        }
+        int flag = Boolean.TRUE.equals(published) ? 1 : 0;
+        return scoreRepository.updatePublished(courseId, semester.trim(), flag);
     }
 
     /** 某条成绩的修改记录 */
@@ -240,7 +264,7 @@ public class ScoreService {
                         s.getStudent().getStudentNo(), s.getStudent().getName(),
                         s.getStudent().getClassInfo() == null ? "" : s.getStudent().getClassInfo().getClassName(),
                         s.getCourse().getCourseNo(), s.getCourse().getCourseName(), s.getSemester(),
-                        s.getTotalScore(), s.getGradePoint(), s.getIsPass()))
+                        s.getTotalScore(), s.getGradePoint(), s.getIsPass(), s.getPublished()))
                 .toList();
         return PageResult.of(rows, data.getTotalElements(), safePage, safeSize);
     }

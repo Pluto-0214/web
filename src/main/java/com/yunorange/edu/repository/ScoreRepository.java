@@ -20,8 +20,23 @@ public interface ScoreRepository extends JpaRepository<Score, Long>, JpaSpecific
 
     java.util.Optional<Score> findByStudent_IdAndCourse_IdAndSemester(Long studentId, Long courseId, String semester);
 
-    /** 新增成绩时检查同一学生/课程/学期是否已有记录 */
-    boolean existsByStudent_IdAndCourse_IdAndSemester(Long studentId, Long courseId, String semester);
+    /** 新增成绩时检查同一学生/课程/学期/考试类型是否已有记录 */
+    boolean existsByStudent_IdAndCourse_IdAndSemesterAndExamType(Long studentId, Long courseId, String semester, String examType);
+
+    java.util.Optional<Score> findByStudent_IdAndCourse_IdAndSemesterAndExamType(
+            Long studentId, Long courseId, String semester, String examType);
+
+    /** 学生端学分/GPA 只看已发布的成绩 */
+    @Query("select s from Score s join fetch s.course where s.student.id = ?1 and s.published = 1 order by s.semester, s.course.courseNo")
+    List<Score> findByStudentIdWithCoursePublished(Long studentId);
+
+    /** 预警生成只看某学期已发布的成绩 */
+    List<Score> findBySemesterAndPublished(String semester, Integer published);
+
+    /** 按课程 + 学期批量发布 / 取消发布 */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update Score s set s.published = ?3, s.publishedAt = current_timestamp where s.course.id = ?1 and s.semester = ?2")
+    int updatePublished(Long courseId, String semester, Integer published);
 
     /** 删除学籍前检查引用 */
     long countByStudent_Id(Long studentId);

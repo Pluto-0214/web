@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 /**
  * 成绩表。
  * <p>绩点换算规则写在这里的设计里：score ≥ 60 时 绩点 =（总评 − 50）/ 10，否则记 0；
@@ -47,4 +49,11 @@ public class Score {
     /** 正考 / 补考 / 重修 */
     @Column(name = "exam_type", nullable = false, length = 10)
     private String examType = "正考";
+
+    /** 1=已发布（学生与学分/预警/毕业计算可见），0=未发布 */
+    @Column(nullable = false)
+    private Integer published = 0;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
 }

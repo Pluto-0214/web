@@ -13,6 +13,8 @@ public interface GraduationAuditRepository
 
     long countByResult(String result);
 
+    List<GraduationAudit> findByStudent_IdOrderByAuditTimeDesc(Long studentId);
+
     long countByStudent_Id(Long studentId);
 
     @Modifying

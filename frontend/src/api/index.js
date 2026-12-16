@@ -42,7 +42,12 @@ export const creditApi = {
 /** 毕业审核 */
 export const graduationApi = {
   batch: (majorId, grade) => http.post(`/graduation/audit/batch?majorId=${majorId}&grade=${grade}`),
-  page: (params) => http.get('/graduation/page', { params })
+  page: (params) => http.get('/graduation/page', { params }),
+  my: () => http.get('/graduation/my'),
+  submitAppeal: (body) => http.post('/graduation/appeals', body),
+  myAppeals: () => http.get('/graduation/appeals/my'),
+  appealPage: (params) => http.get('/graduation/appeals/page', { params }),
+  handleAppeal: (id, body) => http.post(`/graduation/appeals/${id}/handle`, body)
 }
 
 /** 学业预警 */
@@ -84,6 +89,7 @@ export const scoreApi = {
   courses: () => http.get('/scores/courses'),
   entry: (courseId) => http.get('/scores/entry', { params: { courseId } }),
   save: (scoreId, totalScore) => http.post(`/scores/${scoreId}`, { scoreId, totalScore }),
+  publish: (body) => http.post('/scores/publish', body),
   create: (body) => http.post('/scores', body),
   remove: (scoreId) => http.delete(`/scores/${scoreId}`),
   logs: (scoreId) => http.get(`/scores/${scoreId}/logs`),
@@ -114,4 +120,10 @@ export const importApi = {
   teachers: (file) => upload('/import/teachers', file),
   scores: (file) => upload('/import/scores', file),
   template: (type) => http.get(`/import/template/${type}`, { responseType: 'blob' })
+}
+
+/** 系统设置（预警阈值） */
+export const settingApi = {
+  all: () => http.get('/settings'),
+  update: (values) => http.put('/settings', values)
 }

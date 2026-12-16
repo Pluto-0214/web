@@ -29,6 +29,13 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="发布" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.published === 1 ? 'success' : 'info'" effect="plain" round>
+              {{ row.published === 1 ? '已发布' : '未发布' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="210">
           <template #default="{ row }">
             <el-button link type="primary" @click="save(row)">保存</el-button>

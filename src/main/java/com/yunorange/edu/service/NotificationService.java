@@ -129,6 +129,20 @@ public class NotificationService {
                 warningText + "，请关注该学生的学习情况。", "WARNING", warningId);
     }
 
+    /** 通用推送：给单个账号 */
+    @Transactional
+    public void notifyUser(Long userId, String type, String title, String content, String refType, Long refId) {
+        push(userId, type, title, content, refType, refId);
+    }
+
+    /** 通用推送：给全部教务管理员 */
+    @Transactional
+    public void notifyAllAffairs(String type, String title, String content, String refType, Long refId) {
+        for (SysUser u : userRepository.findByRoleCode("AFFAIRS")) {
+            push(u.getId(), type, title, content, refType, refId);
+        }
+    }
+
     /* ==================== 内部实现 ==================== */
 
     private void pushAllAffairs(String type, String title, String content, Long refId) {

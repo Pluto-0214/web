@@ -40,7 +40,7 @@ import java.util.Map;
 public class WarningService {
 
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final double CREDIT_GAP = 10;
+
 
     private final WarningRecordRepository warningRepository;
     private final ScoreRepository scoreRepository;
@@ -49,11 +49,13 @@ public class WarningService {
     private final TeacherService teacherService;
     private final NotificationService notificationService;
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
+    private final SettingService settingService;
 
     public WarningService(WarningRecordRepository warningRepository, ScoreRepository scoreRepository,
                           StudentRepository studentRepository, CreditService creditService,
                           TeacherService teacherService, NotificationService notificationService,
-                          com.yunorange.edu.repository.SysUserRepository userRepository) {
+                          com.yunorange.edu.repository.SysUserRepository userRepository,
+                          SettingService settingService) {
         this.warningRepository = warningRepository;
         this.scoreRepository = scoreRepository;
         this.studentRepository = studentRepository;
@@ -61,6 +63,7 @@ public class WarningService {
         this.teacherService = teacherService;
         this.notificationService = notificationService;
         this.userRepository = userRepository;
+        this.settingService = settingService;
     }
 
     /** 预警落库后同时给学生和辅导员推一条站内通知 */
@@ -86,10 +89,16 @@ public class WarningService {
 
         int created = 0;
 
-        // ---------- 规则一：同 semester 挂科 ≥ 2 门 ----------
+        // ---------- 规则一：同 semester 挂科 ≥ 阈值，一门课多轮成绩取最高 ----------
+        int failThreshold = settingService.intValue(SettingService.WARN_FAIL_COUNT, 2);
+        Map<String, Score> bestPerCourse = new HashMap<>();
+        for (Score s : scoreRepository.findBySemesterAndPublished(semester, 1)) {
+            String key = s.getStudent().getId() + "-" + s.getCourse().getId();
+            bestPerCourse.merge(key, s, (a, b) -> b.getTotalScore() > a.getTotalScore() ? b : a);
+        }
         Map<Long, Integer> failCount = new HashMap<>();
         Map<Long, Student> studentRef = new HashMap<>();
-        for (Score s : scoreRepository.findBySemester(semester)) {
+        for (Score s : bestPerCourse.values()) {
             if (s.getIsPass() != null && s.getIsPass() == 0) {
                 Long sid = s.getStudent().getId();
                 failCount.merge(sid, 1, Integer::sum);
@@ -97,7 +106,7 @@ public class WarningService {
             }
         }
         for (Map.Entry<Long, Integer> e : failCount.entrySet()) {
-            if (e.getValue() >= 2) {
+            if (e.getValue() >= failThreshold) {
                 WarningRecord w = new WarningRecord();
                 w.setStudent(studentRef.get(e.getKey()));
                 w.setSemester(semester);
@@ -109,10 +118,11 @@ public class WarningService {
             }
         }
 
-        // ---------- 规则二：学分进度落后 ≥ 10 ----------
+        // ---------- 规则二：学分进度落后 ≥ 阈值 ----------
+        double creditGap = settingService.doubleValue(SettingService.WARN_CREDIT_GAP, 10);
         for (Student s : studentRepository.findAll()) {
             Dtos.CreditSummary cs = creditService.summary(s.getId());
-            if (cs.requiredCredit() > 0 && cs.requiredCredit() - cs.earnedCredit() >= CREDIT_GAP) {
+            if (cs.requiredCredit() > 0 && cs.requiredCredit() - cs.earnedCredit() >= creditGap) {
                 WarningRecord w = new WarningRecord();
                 w.setStudent(s);
                 w.setSemester(semester);
