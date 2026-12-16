@@ -186,7 +186,9 @@ public class TeacherService {
         if (!classAdvisorRepository.findByTeacherId(id).isEmpty()) {
             throw new BusinessException(409, "该教师仍是某班辅导员，不能删除；请先停用或更换辅导员");
         }
-        if (changeRepository.existsByTeacherAuditor(t.getName()) || changeRepository.existsByAuditBy(t.getName())) {
+        // 审批记录里存的是登录账号（工号），历史数据也可能存姓名，两种都查
+        if (changeRepository.existsByTeacherAuditor(t.getTeacherNo()) || changeRepository.existsByTeacherAuditor(t.getName())
+                || changeRepository.existsByAuditBy(t.getTeacherNo()) || changeRepository.existsByAuditBy(t.getName())) {
             throw new BusinessException(409, "该教师已有异动审批记录，不能删除；请使用停用以保留审批留痕");
         }
         SysUser account = userRepository.findByTeacherId(id).orElse(null);
