@@ -1,0 +1,20 @@
+ok: ScoreRepository exists
+ok: ScoreService 构造
+ok: ScoreService 赋值
+ok: ScoreService 留痕/增删
+ok: ScoreController 新增/删除/记录
+ok: AuthService 配置字段
+ok: AuthService 签发带版本
+ok: AuthService 密码复杂度
+ok: AuthService 改密后版本+1
+ok: AuthService toInfo 策略
+ok: JwtService issue ver
+ok: JwtAuthFilter 构造
+ok: JwtAuthFilter 校验
+ok: SecurityConfig 参数
+ok: SecurityConfig 过滤器
+ok: 权限码 LOG_VIEW
+ok: ADMIN 加 LOG_VIEW
+ok: AFFAIRS 加 LOG_VIEW
+ok: application.yml security
+ok: LogController 新建

@@ -1,0 +1,11 @@
+ok: SysUser 字段
+ok: WarningRecord 字段
+ok: LogRepo import
+ok: LogRepo spec
+ok: Dtos 新行类型
+ok: Dtos WarningRow 字段
+ok: Warning page 映射
+ok: Warning handle 留痕
+ok: WarningController handle
+ok: StatusChange withdraw/delete
+ok: StatusChangeController withdraw/delete

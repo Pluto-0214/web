@@ -17,7 +17,7 @@
         <el-form-item label="原密码（初始密码 123456）">
           <el-input v-model="form.oldPassword" type="password" size="large" show-password placeholder="请输入原密码" />
         </el-form-item>
-        <el-form-item label="新密码（至少 6 位）">
+        <el-form-item label="新密码（至少 8 位，含字母和数字）">
           <el-input v-model="form.newPassword" type="password" size="large" show-password placeholder="设置新密码" />
         </el-form-item>
         <el-form-item label="确认新密码">
@@ -44,7 +44,10 @@ const form = reactive({ oldPassword: '', newPassword: '', confirm: '' })
 
 async function onSubmit() {
   if (!form.oldPassword || !form.newPassword) return ElMessage.warning('请填写原密码与新密码')
-  if (form.newPassword.length < 6) return ElMessage.warning('新密码至少 6 位')
+  if (form.newPassword.length < 8) return ElMessage.warning('新密码至少 8 位')
+  if (!/[A-Za-z]/.test(form.newPassword) || !/[0-9]/.test(form.newPassword)) {
+    return ElMessage.warning('新密码必须同时包含字母和数字')
+  }
   if (form.newPassword !== form.confirm) return ElMessage.warning('两次输入的新密码不一致')
   loading.value = true
   try {

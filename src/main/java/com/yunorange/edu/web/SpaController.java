@@ -16,7 +16,7 @@ public class SpaController {
     @GetMapping({
             "/login", "/change-password", "/dashboard", "/students", "/changes",
             "/mine-changes", "/graduation", "/warnings", "/scores", "/score-board",
-            "/teachers", "/users", "/notices", "/mine", "/about", "/forbidden"
+            "/teachers", "/users", "/logs", "/notices", "/mine", "/about", "/forbidden"
     })
     public String forwardToIndex() {
         return "forward:/index.html";

@@ -28,10 +28,12 @@
         <el-table-column label="教务处意见" width="150">
           <template #default="{ row }">{{ dash(row.auditOpinion) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openView(row)">查看</el-button>
             <el-button v-if="row.status === 'DRAFT'" link @click="submit(row)">提交</el-button>
+            <el-button v-if="row.status === 'DRAFT'" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="row.status === 'PENDING_TEACHER'" link type="warning" @click="withdraw(row)">撤回</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -85,7 +87,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { changeApi, metaApi } from '../api'
 import { changeStatusText, dash } from '../utils/format'
 
@@ -149,6 +151,20 @@ async function saveApply() {
 async function submit(row) {
   await changeApi.submit(row.id)
   ElMessage.success('已提交，等待辅导员审核')
+  load()
+}
+
+async function withdraw(row) {
+  await ElMessageBox.confirm('撤回后申请回到草稿，可修改后重新提交，确定吗？', '撤回申请', { type: 'warning' })
+  await changeApi.withdraw(row.id)
+  ElMessage.success('已撤回到草稿')
+  load()
+}
+
+async function remove(row) {
+  await ElMessageBox.confirm('删除后不可恢复，确定删除这条草稿吗？', '删除草稿', { type: 'warning' })
+  await changeApi.remove(row.id)
+  ElMessage.success('草稿已删除')
   load()
 }
 

@@ -31,9 +31,11 @@ import java.util.List;
 public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final com.yunorange.edu.repository.SysUserRepository userRepository;
 
-    public JwtAuthFilter(JwtService jwtService) {
+    public JwtAuthFilter(JwtService jwtService, com.yunorange.edu.repository.SysUserRepository userRepository) {
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -46,6 +48,23 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 Claims claims = jwtService.parse(token);
                 String username = claims.getSubject();
                 String role = claims.get("role", String.class);
+
+                // 校验账号仍存在、未被禁用、且令牌版本与账号一致（改密后旧令牌作废）
+                Integer claimVer = claims.get("ver", Integer.class);
+                var user = userRepository.findByUsername(username).orElse(null);
+                if (user == null || user.getStatus() == null || user.getStatus() != 1) {
+                    SecurityContextHolder.clearContext();
+                    chain.doFilter(request, response);
+                    return;
+                }
+                int serverVer = user.getTokenVersion() == null ? 0 : user.getTokenVersion();
+                int tokenVer = claimVer == null ? 0 : claimVer;
+                if (serverVer != tokenVer) {
+                    SecurityContextHolder.clearContext();
+                    chain.doFilter(request, response);
+                    return;
+                }
+
                 var auth = new UsernamePasswordAuthenticationToken(
                         username, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
                 SecurityContextHolder.getContext().setAuthentication(auth);

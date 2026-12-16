@@ -27,6 +27,8 @@ export const changeApi = {
   detail: (id) => http.get(`/status-changes/${id}`),
   apply: (body) => http.post('/status-changes', body),
   submit: (id) => http.post(`/status-changes/${id}/submit`),
+  withdraw: (id) => http.post(`/status-changes/${id}/withdraw`),
+  remove: (id) => http.delete(`/status-changes/${id}`),
   teacherAudit: (id, body) => http.post(`/status-changes/${id}/teacher-audit`, body),
   audit: (id, body) => http.post(`/status-changes/${id}/audit`, body),
   archive: (id) => http.post(`/status-changes/${id}/archive`)
@@ -47,7 +49,7 @@ export const graduationApi = {
 export const warningApi = {
   page: (params) => http.get('/warnings/page', { params }),
   generate: (semester) => http.post(`/warnings/generate?semester=${encodeURIComponent(semester)}`),
-  handle: (id) => http.post(`/warnings/${id}/handle`)
+  handle: (id, note) => http.post(`/warnings/${id}/handle`, null, { params: { note } })
 }
 
 /** 驾驶舱 */
@@ -82,6 +84,9 @@ export const scoreApi = {
   courses: () => http.get('/scores/courses'),
   entry: (courseId) => http.get('/scores/entry', { params: { courseId } }),
   save: (scoreId, totalScore) => http.post(`/scores/${scoreId}`, { scoreId, totalScore }),
+  create: (body) => http.post('/scores', body),
+  remove: (scoreId) => http.delete(`/scores/${scoreId}`),
+  logs: (scoreId) => http.get(`/scores/${scoreId}/logs`),
   page: (params) => http.get('/scores/page', { params })
 }
 
@@ -90,4 +95,9 @@ export const noticeApi = {
   my: (params) => http.get('/notifications/my', { params }),
   read: (id) => http.post(`/notifications/${id}/read`),
   readAll: () => http.post('/notifications/read-all')
+}
+
+/** 操作日志（管理员/教务） */
+export const logApi = {
+  page: (params) => http.get('/logs/page', { params })
 }

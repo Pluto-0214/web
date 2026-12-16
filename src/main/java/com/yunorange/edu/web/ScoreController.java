@@ -49,6 +49,28 @@ public class ScoreController {
         return ApiResponse.ok("已保存", scoreService.saveScore(scoreId, req.totalScore()));
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('TEACHER')")
+    @Operation(summary = "新增成绩行", description = "转专业补修、重修等没有原始成绩记录时使用")
+    public ApiResponse<Dtos.ScoreEntryRow> create(@RequestBody Dtos.ScoreCreateRequest req) {
+        return ApiResponse.ok("已新增成绩", scoreService.createScore(req));
+    }
+
+    @DeleteMapping("/{scoreId}")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Operation(summary = "删除成绩行")
+    public ApiResponse<Void> delete(@PathVariable Long scoreId) {
+        scoreService.deleteScore(scoreId);
+        return ApiResponse.ok("已删除成绩", null);
+    }
+
+    @GetMapping("/{scoreId}/logs")
+    @PreAuthorize("hasAnyRole('TEACHER','ADMIN','AFFAIRS')")
+    @Operation(summary = "成绩修改记录", description = "旧值 → 新值、操作人、时间")
+    public ApiResponse<java.util.List<Dtos.ScoreLogRow>> logs(@PathVariable Long scoreId) {
+        return ApiResponse.ok(scoreService.logs(scoreId));
+    }
+
     @GetMapping("/page")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','COUNSELOR')")
     @Operation(summary = "成绩查询", description = "辅导员只看本班；教务可看全部")

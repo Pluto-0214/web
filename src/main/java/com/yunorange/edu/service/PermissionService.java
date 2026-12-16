@@ -36,13 +36,15 @@ public class PermissionService {
     public static final String SCORE_ENTRY = "score:entry";
     public static final String SCORE_VIEW = "score:view";
     public static final String NOTICE_VIEW = "notice:view";
+    public static final String LOG_VIEW = "log:view";
 
     private static final Map<String, List<String>> ROLE_PERMISSIONS = Map.of(
             "ADMIN", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW, CHANGE_AUDIT,
                     CHANGE_ARCHIVE, GRADUATION_AUDIT, WARNING_VIEW, USER_MANAGE, TEACHER_MANAGE,
-                    SCORE_VIEW, NOTICE_VIEW),
+                    SCORE_VIEW, NOTICE_VIEW, LOG_VIEW),
             "AFFAIRS", List.of(DASHBOARD_VIEW, STUDENT_VIEW, STUDENT_EDIT, CHANGE_VIEW, CHANGE_AUDIT,
-                    CHANGE_ARCHIVE, GRADUATION_AUDIT, WARNING_VIEW, TEACHER_MANAGE, SCORE_VIEW, NOTICE_VIEW),
+                    CHANGE_ARCHIVE, GRADUATION_AUDIT, WARNING_VIEW, TEACHER_MANAGE, SCORE_VIEW, NOTICE_VIEW,
+                    LOG_VIEW),
             "TEACHER", List.of(SCORE_ENTRY, NOTICE_VIEW),
             "COUNSELOR", List.of(DASHBOARD_VIEW, STUDENT_VIEW, SCORE_VIEW, CHANGE_VIEW,
                     CHANGE_TEACHER_AUDIT, WARNING_VIEW, NOTICE_VIEW),

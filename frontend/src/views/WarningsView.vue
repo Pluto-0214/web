@@ -40,11 +40,20 @@
           </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="生成时间" width="160" />
+        <el-table-column label="处理人" width="110">
+          <template #default="{ row }">{{ row.handledBy || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="处理时间" width="160">
+          <template #default="{ row }">{{ row.handledAt || '—' }}</template>
+        </el-table-column>
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.status === '未处理' && store.isAffairs()" link type="primary" @click="handle(row)">
+            <el-button v-if="row.status === '未处理' && store.isAffairs()" link type="primary" @click="openHandle(row)">
               标记处理
             </el-button>
+            <el-tooltip v-else-if="row.handleNote" :content="row.handleNote" placement="top">
+              <span class="tiny">处理说明</span>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -60,6 +69,23 @@
         />
       </div>
     </div>
+
+    <el-dialog v-model="handleVisible" title="处理学业预警" width="520px">
+      <el-descriptions :column="1" border size="small">
+        <el-descriptions-item label="学生">{{ current?.studentName }}（{{ current?.studentNo }}）</el-descriptions-item>
+        <el-descriptions-item label="类型">{{ current?.warningType }}</el-descriptions-item>
+        <el-descriptions-item label="说明">{{ current?.detail }}</el-descriptions-item>
+      </el-descriptions>
+      <el-form style="margin-top: 14px" label-width="90px">
+        <el-form-item label="处理说明">
+          <el-input v-model="handleNote" type="textarea" :rows="3" placeholder="例如：已约谈学生，安排补考" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="handleVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="confirmHandle">确认处理</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -76,6 +102,10 @@ const query = reactive({ status: null, type: null })
 const rows = ref([])
 const loading = ref(false)
 const running = ref(false)
+const saving = ref(false)
+const handleVisible = ref(false)
+const handleNote = ref('')
+const current = ref(null)
 const page = reactive({ current: 1, size: 10, total: 0 })
 
 async function load() {
@@ -111,10 +141,22 @@ async function generate() {
   }
 }
 
-async function handle(row) {
-  await warningApi.handle(row.id)
-  ElMessage.success('已标记为处理')
-  load()
+function openHandle(row) {
+  current.value = row
+  handleNote.value = ''
+  handleVisible.value = true
+}
+
+async function confirmHandle() {
+  saving.value = true
+  try {
+    await warningApi.handle(current.value.id, handleNote.value)
+    ElMessage.success('已处理并记录处理人')
+    handleVisible.value = false
+    load()
+  } finally {
+    saving.value = false
+  }
 }
 
 onMounted(async () => {

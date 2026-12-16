@@ -40,6 +40,12 @@ app:
     # 至少 32 个字符，生产环境应从环境变量注入，不要写进仓库
     secret: yunorange-edu-affairs-2026-demo-secret-key-please-change-me
     ttl-hours: 8
+  # 密码策略（第 1 批）
+  security:
+    # 总开关：true 时首登必须改密、密码过期也要改
+    force-change-on-first-login: true
+    # 密码有效期（天），0 表示不限制
+    password-expire-days: 180
 
 logging:
   level:

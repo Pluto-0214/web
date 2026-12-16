@@ -31,6 +31,14 @@ public class SysUser {
     @Column(nullable = false, length = 100)
     private String password;
 
+    /** 最近一次修改/设置密码的时间（密码有效期从这里算） */
+    @Column(name = "password_changed_at")
+    private java.time.LocalDateTime passwordChangedAt;
+
+    /** 令牌版本：改密后 +1，使旧令牌立即失效 */
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 0;
+
     @Column(name = "real_name", nullable = false, length = 50)
     private String realName;
 

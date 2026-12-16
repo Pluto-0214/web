@@ -84,6 +84,21 @@ public class StatusChangeController {
         return ApiResponse.ok("审核完成", service.audit(id, req, auth.getName()));
     }
 
+    @PostMapping("/{id}/withdraw")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @Operation(summary = "撤回申请", description = "待辅导员审核 → 回到草稿，可修改后重新提交")
+    public ApiResponse<Dtos.StatusChangeRow> withdraw(@PathVariable Long id) {
+        return ApiResponse.ok("已撤回到草稿", service.withdraw(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS','STUDENT')")
+    @Operation(summary = "删除草稿", description = "只有草稿状态可以删除")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        service.deleteDraft(id);
+        return ApiResponse.ok("草稿已删除", null);
+    }
+
     @PostMapping("/{id}/archive")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
     @Operation(summary = "归档")

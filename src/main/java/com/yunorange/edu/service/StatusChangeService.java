@@ -198,6 +198,42 @@ public class StatusChangeService {
         return toRow(c);
     }
 
+    /** 学生撤回：待辅导员审核 → 回到草稿；管理员/教务也可处理 */
+    @Transactional
+    public Dtos.StatusChangeRow withdraw(Long id) {
+        StudentStatusChange c = get(id);
+        checkOwn(c);
+        if (!"PENDING_TEACHER".equals(c.getStatus())) {
+            throw new BusinessException(409, "只有「待辅导员审核」的申请可以撤回，当前状态：" + statusText(c.getStatus()));
+        }
+        c.setStatus("DRAFT");
+        c.setVersion(c.getVersion() + 1);
+        changeRepository.save(c);
+        return toRow(c);
+    }
+
+    /** 删除草稿：只有草稿状态、且是本人（或管理员/教务）才能删 */
+    @Transactional
+    public void deleteDraft(Long id) {
+        StudentStatusChange c = get(id);
+        checkOwn(c);
+        if (!"DRAFT".equals(c.getStatus())) {
+            throw new BusinessException(409, "只有草稿可以删除，已提交的申请请走撤回流程");
+        }
+        changeRepository.delete(c);
+    }
+
+    private void checkOwn(StudentStatusChange c) {
+        if ("ADMIN".equals(currentUser.role()) || "AFFAIRS".equals(currentUser.role())) {
+            return;
+        }
+        Long own = studentRepository.findByUserId(currentUser.id())
+                .map(Student::getId).orElse(null);
+        if (own == null || !own.equals(c.getStudent().getId())) {
+            throw new BusinessException(403, "只能操作自己的申请");
+        }
+    }
+
     /* ==================== 辅导员：第一关审核 ==================== */
 
     @Transactional

@@ -40,12 +40,18 @@ public class JwtService {
 
     /** 签发令牌：把用户名、用户 id、角色写进 payload，前端可直接解出角色做菜单控制 */
     public String issue(Long userId, String username, String realName, String roleCode) {
+        return issue(userId, username, realName, roleCode, 0);
+    }
+
+    /** ver 是账号的令牌版本：用户改密后版本 +1，旧令牌验签通过但版本对不上，会被过滤器拒绝 */
+    public String issue(Long userId, String username, String realName, String roleCode, int version) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(username)
                 .claim("uid", userId)
                 .claim("name", realName)
                 .claim("role", roleCode)
+                .claim("ver", version)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + ttlMillis))
                 .signWith(key)

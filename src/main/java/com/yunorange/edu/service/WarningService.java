@@ -150,17 +150,26 @@ public class WarningService {
                 w.getId(), w.getStudent().getId(), w.getStudent().getStudentNo(), w.getStudent().getName(),
                 w.getStudent().getClassInfo() == null ? "" : w.getStudent().getClassInfo().getClassName(),
                 w.getSemester(), w.getWarningType(), w.getDetail(), w.getStatus(),
+                w.getHandledBy(),
+                w.getHandledAt() == null ? null : TIME_FMT.format(w.getHandledAt()),
+                w.getHandleNote(),
                 w.getCreatedAt() == null ? null : TIME_FMT.format(w.getCreatedAt()))).toList();
 
         return PageResult.of(rows, data.getTotalElements(), safePage, safeSize);
     }
 
-    /** 标记预警已处理 */
+    /** 处理预警：记录处理人、处理时间与处理说明 */
     @Transactional
-    public void handle(Long id) {
+    public void handle(Long id, String operator, String note) {
         WarningRecord w = warningRepository.findById(id)
                 .orElseThrow(() -> new BusinessException("预警记录不存在：" + id));
+        if ("已处理".equals(w.getStatus())) {
+            throw new BusinessException(409, "该预警已被处理");
+        }
         w.setStatus("已处理");
+        w.setHandledBy(operator);
+        w.setHandledAt(java.time.LocalDateTime.now());
+        w.setHandleNote(note == null ? null : (note.length() > 250 ? note.substring(0, 250) : note));
         warningRepository.save(w);
     }
 }

@@ -18,6 +18,9 @@ public interface ScoreRepository extends JpaRepository<Score, Long>, JpaSpecific
     @Query("select s from Score s join fetch s.student st join fetch s.course c where c.id = ?1 order by st.studentNo")
     List<Score> findByCourseIdWithStudent(Long courseId);
 
+    /** 新增成绩时检查同一学生/课程/学期是否已有记录 */
+    boolean existsByStudent_IdAndCourse_IdAndSemester(Long studentId, Long courseId, String semester);
+
     /** 删除学籍前检查引用 */
     long countByStudent_Id(Long studentId);
 

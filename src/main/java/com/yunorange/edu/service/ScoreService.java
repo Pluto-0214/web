@@ -43,17 +43,23 @@ public class ScoreService {
     private final CourseRepository courseRepository;
     private final TeacherService teacherService;
     private final CurrentUser currentUser;
+    private final com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository;
+    private final com.yunorange.edu.repository.StudentRepository studentRepository;
 
     public ScoreService(ScoreRepository scoreRepository,
                         CourseTeacherRepository courseTeacherRepository,
                         CourseRepository courseRepository,
                         TeacherService teacherService,
-                        CurrentUser currentUser) {
+                        CurrentUser currentUser,
+                        com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository,
+                        com.yunorange.edu.repository.StudentRepository studentRepository) {
         this.scoreRepository = scoreRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.courseRepository = courseRepository;
         this.teacherService = teacherService;
         this.currentUser = currentUser;
+        this.changeLogRepository = changeLogRepository;
+        this.studentRepository = studentRepository;
     }
 
     /** 任课老师的课程下拉 */
@@ -97,6 +103,7 @@ public class ScoreService {
                 .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));
         checkMyCourse(s.getCourse().getId());
 
+        double old = s.getTotalScore();
         double rounded = CreditService.round2(totalScore);
         boolean pass = rounded >= 60;
         s.setTotalScore(rounded);
@@ -104,8 +111,90 @@ public class ScoreService {
         s.setIsPass(pass ? 1 : 0);
         scoreRepository.save(s);
 
+        // 留痕：只有分数真的变了才记，避免「点一次保存就多一条」
+        if (Math.abs(old - rounded) > 0.001) {
+            log(s, "UPDATE", old, rounded);
+        }
+
         return new Dtos.ScoreEntryRow(s.getId(), s.getCourse().getId(), s.getCourse().getCourseName(),
                 s.getStudent().getStudentNo(), s.getSemester(), s.getTotalScore(), s.getGradePoint(), s.getIsPass());
+    }
+
+    /** 新增成绩行（转专业补修、重修等没有原始记录时） */
+    @Transactional
+    public Dtos.ScoreEntryRow createScore(Dtos.ScoreCreateRequest req) {
+        if (req == null || req.courseId() == null || !StringUtils.hasText(req.studentNo())) {
+            throw new BusinessException("请选择课程并填写学号");
+        }
+        if (req.totalScore() == null || req.totalScore() < 0 || req.totalScore() > 100) {
+            throw new BusinessException("成绩必须在 0~100 之间");
+        }
+        checkMyCourse(req.courseId());
+        String semester = StringUtils.hasText(req.semester()) ? req.semester().trim() : "2025-2026-1";
+        var student = studentRepository.findByStudentNo(req.studentNo().trim())
+                .orElseThrow(() -> new BusinessException("学号不存在：" + req.studentNo()));
+        var course = courseRepository.findById(req.courseId())
+                .orElseThrow(() -> new BusinessException("课程不存在：" + req.courseId()));
+        if (scoreRepository.existsByStudent_IdAndCourse_IdAndSemester(student.getId(), course.getId(), semester)) {
+            throw new BusinessException(409, "该学生在该学期已有这门课的成绩，请直接修改原记录");
+        }
+
+        Score s = new Score();
+        s.setStudent(student);
+        s.setCourse(course);
+        s.setSemester(semester);
+        double rounded = CreditService.round2(req.totalScore());
+        boolean pass = rounded >= 60;
+        s.setTotalScore(rounded);
+        s.setGradePoint(pass ? CreditService.round2((rounded - 50) / 10.0) : 0);
+        s.setIsPass(pass ? 1 : 0);
+        s.setExamType(StringUtils.hasText(req.examType()) ? req.examType() : "正考");
+        scoreRepository.save(s);
+        log(s, "CREATE", null, rounded);
+
+        return new Dtos.ScoreEntryRow(s.getId(), course.getId(), course.getCourseName(),
+                student.getStudentNo(), semester, s.getTotalScore(), s.getGradePoint(), s.getIsPass());
+    }
+
+    /** 删除成绩行（只删自己课程的） */
+    @Transactional
+    public void deleteScore(Long scoreId) {
+        Score s = scoreRepository.findById(scoreId)
+                .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));
+        checkMyCourse(s.getCourse().getId());
+        log(s, "DELETE", s.getTotalScore(), null);
+        scoreRepository.delete(s);
+    }
+
+    /** 某条成绩的修改记录 */
+    @Transactional(readOnly = true)
+    public java.util.List<Dtos.ScoreLogRow> logs(Long scoreId) {
+        Score s = scoreRepository.findById(scoreId)
+                .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));
+        checkMyCourse(s.getCourse().getId());
+        return changeLogRepository.findByScoreIdOrderByCreatedAtDesc(scoreId).stream()
+                .map(l -> new Dtos.ScoreLogRow(l.getId(), l.getScoreId(), l.getStudentNo(), l.getCourseName(),
+                        l.getSemester(), l.getOldScore(), l.getNewScore(), l.getAction(), l.getOperator(),
+                        l.getCreatedAt() == null ? null : TIME_FMT.format(l.getCreatedAt())))
+                .toList();
+    }
+
+    private static final java.time.format.DateTimeFormatter TIME_FMT =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private void log(Score s, String action, Double oldScore, Double newScore) {
+        com.yunorange.edu.domain.SysUser op = currentUser.get();
+        var l = new com.yunorange.edu.domain.ScoreChangeLog();
+        l.setScoreId(s.getId());
+        l.setStudentNo(s.getStudent().getStudentNo());
+        l.setCourseName(s.getCourse().getCourseName());
+        l.setSemester(s.getSemester());
+        l.setOldScore(oldScore);
+        l.setNewScore(newScore);
+        l.setAction(action);
+        l.setOperator(op.getRealName());
+        l.setOperatorId(op.getId());
+        changeLogRepository.save(l);
     }
 
     /** 辅导员 / 教务：按条件分页查看成绩（带姓名与班级） */

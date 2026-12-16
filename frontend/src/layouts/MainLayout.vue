@@ -72,7 +72,7 @@ const store = useUserStore()
 
 // 从扁平化路由表里挑出「有标题的页面」，再按角色权限过滤、按固定顺序排列
 const NAV_ORDER = ['dashboard', 'students', 'changes', 'mine-changes', 'graduation', 'warnings',
-  'scores', 'score-board', 'teachers', 'users', 'notices', 'mine']
+  'scores', 'score-board', 'teachers', 'users', 'logs', 'notices', 'mine']
 const navItems = computed(() =>
   router
     .getRoutes()

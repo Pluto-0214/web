@@ -30,6 +30,20 @@ public final class Dtos {
     public record ChangePasswordRequest(String oldPassword, String newPassword) {
     }
 
+    /** 操作日志行（管理员审计用） */
+    public record LogRow(Long id, String username, String action, String detail, String ip, String createdAt) {
+    }
+
+    /** 成绩修改留痕行 */
+    public record ScoreLogRow(Long id, Long scoreId, String studentNo, String courseName, String semester,
+                              Double oldScore, Double newScore, String action, String operator, String createdAt) {
+    }
+
+    /** 新增成绩行（转专业补修、重修等没有原始成绩记录时用） */
+    public record ScoreCreateRequest(Long courseId, String studentNo, String semester,
+                                     Double totalScore, String examType) {
+    }
+
     /* ==================== 用户管理 ==================== */
 
     /** 用户管理列表行（不返回密码） */
@@ -134,7 +148,8 @@ public final class Dtos {
 
     public record WarningRow(Long id, Long studentId, String studentNo, String studentName,
                              String className, String semester, String warningType,
-                             String detail, String status, String createdAt) {
+                             String detail, String status, String handledBy, String handledAt,
+                             String handleNote, String createdAt) {
     }
 
     /** 批量毕业预审的执行结果，用于前端弹窗展示 */

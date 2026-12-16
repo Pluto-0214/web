@@ -41,6 +41,16 @@ public class WarningRecord {
     @Column(nullable = false, length = 10)
     private String status = "未处理";
 
+    /** 处理人 / 处理时间 / 处理说明（留痕） */
+    @Column(name = "handled_by", length = 50)
+    private String handledBy;
+
+    @Column(name = "handled_at")
+    private LocalDateTime handledAt;
+
+    @Column(name = "handle_note", length = 255)
+    private String handleNote;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 }

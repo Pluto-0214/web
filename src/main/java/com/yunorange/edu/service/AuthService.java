@@ -35,6 +35,12 @@ public class AuthService {
     private final OperationLogRepository logRepository;
     private final LoginAttemptService attemptService;
 
+    @org.springframework.beans.factory.annotation.Value("${app.security.force-change-on-first-login:true}")
+    private boolean forceChangeOnFirstLogin;
+
+    @org.springframework.beans.factory.annotation.Value("${app.security.password-expire-days:180}")
+    private long passwordExpireDays;
+
     public AuthService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
                        JwtService jwtService, PermissionService permissionService,
                        OperationLogRepository logRepository, LoginAttemptService attemptService) {
@@ -78,7 +84,8 @@ public class AuthService {
         // 3) 登录成功：清零失败计数、发令牌、记日志
         user.setFailCount(0);
         user.setLockUntil(null);
-        String token = jwtService.issue(user.getId(), user.getUsername(), user.getRealName(), user.getRoleCode());
+        int ver = user.getTokenVersion() == null ? 0 : user.getTokenVersion();
+        String token = jwtService.issue(user.getId(), user.getUsername(), user.getRealName(), user.getRoleCode(), ver);
 
         OperationLog log = new OperationLog();
         log.setUsername(user.getUsername());
@@ -105,10 +112,14 @@ public class AuthService {
         if (req == null || req.oldPassword() == null || req.newPassword() == null) {
             throw new BusinessException("请输入原密码与新密码");
         }
-        if (req.newPassword().trim().length() < 6) {
-            throw new BusinessException("新密码至少 6 位");
+        String newPwd = req.newPassword().trim();
+        if (newPwd.length() < 8) {
+            throw new BusinessException("新密码至少 8 位");
         }
-        if (req.newPassword().trim().equals(req.oldPassword())) {
+        if (!newPwd.matches(".*[A-Za-z].*") || !newPwd.matches(".*\\d.*")) {
+            throw new BusinessException("新密码必须同时包含字母和数字");
+        }
+        if (newPwd.equals(req.oldPassword())) {
             throw new BusinessException("新密码不能与原密码相同");
         }
         SysUser user = userRepository.findByUsername(username)
@@ -116,8 +127,11 @@ public class AuthService {
         if (!passwordEncoder.matches(req.oldPassword(), user.getPassword())) {
             throw new BusinessException(400, "原密码不正确");
         }
-        user.setPassword(passwordEncoder.encode(req.newPassword().trim()));
+        user.setPassword(passwordEncoder.encode(newPwd));
         user.setMustChangePassword(0);
+        user.setPasswordChangedAt(LocalDateTime.now());
+        // 令牌版本 +1：改密后其他设备上的旧令牌立即失效
+        user.setTokenVersion((user.getTokenVersion() == null ? 0 : user.getTokenVersion()) + 1);
         user.setFailCount(0);
         user.setLockUntil(null);
         userRepository.save(user);
@@ -127,7 +141,23 @@ public class AuthService {
         return new Dtos.UserInfo(user.getId(), user.getUsername(), user.getRealName(),
                 user.getRoleCode(), permissionService.roleName(user.getRoleCode()),
                 permissionService.permissionsOf(user.getRoleCode()),
-                user.getMustChangePassword() != null && user.getMustChangePassword() == 1);
+                mustChangePassword(user));
+    }
+
+    /**
+     * 是否需要改密：首登标记 + 密码有效期，都受 app.security.force-change-on-first-login 总开关控制。
+     */
+    private boolean mustChangePassword(SysUser user) {
+        if (!forceChangeOnFirstLogin) {
+            return false;
+        }
+        if (user.getMustChangePassword() != null && user.getMustChangePassword() == 1) {
+            return true;
+        }
+        if (passwordExpireDays > 0 && user.getPasswordChangedAt() != null) {
+            return user.getPasswordChangedAt().plusDays(passwordExpireDays).isBefore(LocalDateTime.now());
+        }
+        return false;
     }
 
     public String roleOf(String username) {

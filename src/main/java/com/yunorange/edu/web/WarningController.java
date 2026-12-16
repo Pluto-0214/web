@@ -40,8 +40,10 @@ public class WarningController {
 
     @PostMapping("/{id}/handle")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
-    public ApiResponse<Void> handle(@PathVariable Long id) {
-        warningService.handle(id);
+    public ApiResponse<Void> handle(@PathVariable Long id,
+                                    @RequestParam(required = false) String note,
+                                    org.springframework.security.core.Authentication auth) {
+        warningService.handle(id, auth.getName(), note);
         return ApiResponse.ok("已标记为处理", null);
     }
 }

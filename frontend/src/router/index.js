@@ -32,6 +32,7 @@ const routes = [
       { path: 'warnings', name: 'warnings', component: () => import('../views/WarningsView.vue'), meta: { title: '学业预警', sub: '成绩预警与学分预警，可一键重新生成', perm: 'warning:view' } },
       { path: 'scores', name: 'scores', component: () => import('../views/ScoreEntryView.vue'), meta: { title: '成绩录入', sub: '只列出自己所教课程的学生学号与分数', perm: 'score:entry' } },
       { path: 'score-board', name: 'score-board', component: () => import('../views/ScoreBoardView.vue'), meta: { title: '成绩查询', sub: '辅导员只看本班；教务可查看全部', perm: 'score:view' } },
+      { path: 'logs', name: 'logs', component: () => import('../views/LogsView.vue'), meta: { title: '操作日志', sub: '登录与业务操作留痕', perm: 'log:view' } },
       { path: 'teachers', name: 'teachers', component: () => import('../views/TeachersView.vue'), meta: { title: '教师管理', sub: '任课老师与辅导员账号，工号自动顺延', perm: 'teacher:manage' } },
       { path: 'users', name: 'users', component: () => import('../views/UsersView.vue'), meta: { title: '用户管理', sub: '账号、角色、启停用与密码重置', perm: 'user:manage' } },
       { path: 'notices', name: 'notices', component: () => import('../views/NoticesView.vue'), meta: { title: '通知中心', sub: '申请进度、学业预警与系统消息', perm: 'notice:view' } },
