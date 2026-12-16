@@ -18,7 +18,7 @@
           :class="{ active: route.name === item.name }"
         >
           <span>{{ item.meta.title }}</span>
-          <el-badge v-if="item.name === 'notices' && unread" :value="unread" class="nav-badge" />
+          <el-badge v-if="item.name === 'notices' && notice.unread" :value="notice.unread" class="nav-badge" />
         </router-link>
       </nav>
 
@@ -46,8 +46,8 @@
         </div>
       </div>
 
-      <div v-if="unread > 0" class="unread-hint" @click="router.push({ name: 'notices' })">
-        你有 {{ unread }} 条新通知，点击查看
+      <div v-if="notice.unread > 0" class="unread-hint" @click="router.push({ name: 'notices' })">
+        你有 {{ notice.unread }} 条新通知，点击查看
       </div>
 
       <router-view v-slot="{ Component }">
@@ -58,17 +58,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '../stores/user'
+import { useNoticeStore } from '../stores/notice'
 import { todayText } from '../utils/format'
-import { noticeApi } from '../api'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const route = useRoute()
-const unread = ref(0)
 const router = useRouter()
 const store = useUserStore()
+const notice = useNoticeStore()
 
 // 从扁平化路由表里挑出「有标题的页面」，再按角色权限过滤、按固定顺序排列
 const NAV_ORDER = ['dashboard', 'students', 'changes', 'mine-changes', 'graduation', 'warnings',
@@ -81,21 +81,22 @@ const navItems = computed(() =>
     .sort((a, b) => NAV_ORDER.indexOf(a.name) - NAV_ORDER.indexOf(b.name))
 )
 
-async function loadUnread() {
-  if (!store.has('notice:view')) return
-  try {
-    const res = await noticeApi.my({ page: 1, size: 1 })
-    unread.value = res.unread
-  } catch (e) {
-    /* 通知拉取失败不影响主流程 */
-  }
-}
+onMounted(() => {
+  if (store.has('notice:view')) notice.refresh()
+})
 
-onMounted(loadUnread)
+// 切换页面时也刷新一次未读数（例如审批、异动、预警产生的新通知）
+watch(
+  () => route.name,
+  () => {
+    if (store.has('notice:view')) notice.refresh()
+  }
+)
 
 async function onLogout() {
   await ElMessageBox.confirm('确定要退出登录吗？', '提示', { type: 'warning' })
   store.logout()
+  notice.setUnread(0)
   ElMessage.success('已退出登录')
   router.replace({ name: 'login' })
 }

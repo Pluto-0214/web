@@ -50,9 +50,11 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { noticeApi } from '../api'
 import { useUserStore } from '../stores/user'
+import { useNoticeStore } from '../stores/notice'
 
 const router = useRouter()
 const store = useUserStore()
+const noticeStore = useNoticeStore()
 const rows = ref([])
 const unread = ref(0)
 const total = ref(0)
@@ -87,6 +89,8 @@ async function load() {
     const res = await noticeApi.my({ page: page.value, size: 10, unreadOnly: onlyUnread.value || undefined })
     rows.value = res.records
     unread.value = res.unread
+    // 左侧导航徽标 / 顶部提示条与这里共用未读数
+    noticeStore.setUnread(res.unread)
     total.value = res.records.length + (page.value - 1) * 10
   } finally {
     loading.value = false
@@ -120,6 +124,7 @@ async function openOne(n) {
     await noticeApi.read(n.id)
     n.isRead = 1
     unread.value = Math.max(0, unread.value - 1)
+    noticeStore.setUnread(unread.value)
   }
   const name = targetName(n)
   if (!name) return
@@ -132,7 +137,8 @@ async function openOne(n) {
 async function readAll() {
   const n = await noticeApi.readAll()
   ElMessage.success(`已标记 ${n} 条为已读`)
-  load()
+  // 重新拉列表会把未读数写回共享 store，导航徽标随之消失
+  await load()
 }
 
 onMounted(load)
