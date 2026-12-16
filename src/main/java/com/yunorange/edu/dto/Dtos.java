@@ -128,7 +128,7 @@ public final class Dtos {
                              Long classId, String className, String majorName, String deptName,
                              Integer enrollYear, String status, String phone, String email,
                              String idCard, String address, String guardianName, String guardianPhone,
-                             String photoUrl, Integer archived) {
+                             String photoUrl, Integer archived, Boolean deletable) {
     }
 
     /** 学生归档记录 */

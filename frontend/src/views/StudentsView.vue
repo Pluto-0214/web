@@ -6,7 +6,7 @@
         <el-option v-for="c in meta.classes" :key="c.id" :label="c.label" :value="c.id" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 140px" @change="search">
-        <el-option v-for="s in ['在读', '休学', '转专业', '退学']" :key="s" :label="s" :value="s" />
+        <el-option v-for="s in ['在读', '休学', '转专业', '退学', '毕业']" :key="s" :label="s" :value="s" />
       </el-select>
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
@@ -14,6 +14,7 @@
       <el-button v-if="store.has('student:edit')" @click="importVisible = true">批量导入</el-button>
       <el-button v-if="store.has('student:edit')" :loading="exporting" @click="exportExcel">导出 Excel</el-button>
       <el-button v-if="store.has('student:edit')" type="warning" @click="openCreate">+ 新增学籍</el-button>
+      <div class="tiny" style="width: 100%">已有成绩/异动/审核/预警记录的学生不能删除，操作列只提供“归档”；只有刚录入的空档案才显示“删除”。</div>
     </div>
 
     <div class="card panel" style="margin-top: 14px">
@@ -51,11 +52,11 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row.id)">详情</el-button>
             <el-button v-if="store.has('student:edit')" link @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="store.has('student:edit') && row.archived !== 1" link type="warning" @click="openArchive(row)">归档</el-button>
+            <el-button v-if="store.has('student:edit') && row.archived !== 1 && !row.deletable" link type="warning" @click="openArchive(row)">归档</el-button>
             <el-tooltip v-if="row.archived === 1" content="已归档，只读" placement="top">
               <el-tag type="info" size="small">已归档</el-tag>
             </el-tooltip>
-            <el-button v-if="store.has('student:edit') && row.archived !== 1" link type="danger" @click="remove(row)">删除</el-button>
+            <el-button v-if="store.has('student:edit') && row.archived !== 1 && row.deletable" link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>

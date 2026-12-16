@@ -376,10 +376,16 @@ public class StudentService {
         String address = full ? s.getAddress() : maskAddress(s.getAddress());
         String guardianPhone = full ? s.getGuardianPhone() : maskPhone(s.getGuardianPhone());
         String photoUrl = StringUtils.hasText(s.getPhotoPath()) ? "/api/students/" + s.getId() + "/photo" : null;
+        // 只有没有任何业务记录、且未归档的学生才能删除；前端据此决定是否显示删除按钮
+        long refs = scoreRepository.countByStudent_Id(s.getId())
+                + changeRepository.countByStudent_Id(s.getId())
+                + auditRepository.countByStudent_Id(s.getId())
+                + warningRepository.countByStudent_Id(s.getId());
+        boolean deletable = refs == 0 && (s.getArchived() == null || s.getArchived() == 0);
         return new Dtos.StudentRow(s.getId(), s.getStudentNo(), s.getName(), s.getGender(), classId,
                 className, majorName, deptName, s.getEnrollYear(), s.getStatus(), phone, email,
                 idCard, address, s.getGuardianName(), guardianPhone, photoUrl,
-                s.getArchived() == null ? 0 : s.getArchived());
+                s.getArchived() == null ? 0 : s.getArchived(), deletable);
     }
 
     private boolean isSelf(Student s) {
