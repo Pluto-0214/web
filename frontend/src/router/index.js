@@ -33,6 +33,7 @@ const routes = [
       { path: 'scores', name: 'scores', component: () => import('../views/ScoreEntryView.vue'), meta: { title: '成绩录入', sub: '只列出自己所教课程的学生学号与分数', perm: 'score:entry' } },
       { path: 'score-board', name: 'score-board', component: () => import('../views/ScoreBoardView.vue'), meta: { title: '成绩查询', sub: '辅导员只看本班；教务可查看全部', perm: 'score:view' } },
       { path: 'my-graduation', name: 'my-graduation', component: () => import('../views/MyGraduationView.vue'), meta: { title: '我的毕业预审', sub: '查看毕业预审结果并提交申诉', perm: 'student:self' } },
+      { path: 'roles', name: 'roles', component: () => import('../views/RolesView.vue'), meta: { title: '角色权限', sub: '角色-权限配置（RBAC 三表）', perm: 'role:manage' } },
       { path: 'settings', name: 'settings', component: () => import('../views/SettingsView.vue'), meta: { title: '系统设置', sub: '预警规则阈值', perm: 'setting:manage' } },
       { path: 'logs', name: 'logs', component: () => import('../views/LogsView.vue'), meta: { title: '操作日志', sub: '登录与业务操作留痕', perm: 'log:view' } },
       { path: 'teachers', name: 'teachers', component: () => import('../views/TeachersView.vue'), meta: { title: '教师管理', sub: '任课老师与辅导员账号，工号自动顺延', perm: 'teacher:manage' } },

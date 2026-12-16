@@ -1,21 +1,23 @@
 <template>
   <div>
     <div class="card panel" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
-      <el-input v-model="query.keyword" placeholder="账号 / 姓名" clearable style="width: 180px" @keyup.enter="search" />
-      <el-select v-model="query.roleCode" placeholder="全部角色" clearable style="width: 150px" @change="search">
-        <el-option v-for="r in roles" :key="r.value" :label="r.label" :value="r.value" />
+      <el-input v-model="query.keyword" placeholder="账号 / 姓名" clearable style="width: 170px" @keyup.enter="search" />
+      <el-select v-model="query.roleCode" placeholder="全部角色" clearable style="width: 140px" @change="search">
+        <el-option v-for="r in roleOptions" :key="r" :label="roleName(r)" :value="r" />
       </el-select>
       <el-button type="primary" @click="search">查询</el-button>
       <el-button @click="reset">重置</el-button>
       <div style="flex: 1"></div>
-      <span class="tiny">密码以 BCrypt 存储，列表不返回密码；重置后统一为 123456</span>
+      <span class="tiny">所属院系为空表示不限院系；设置后该账号只能看本院数据</span>
+      <el-button @click="importVisible = true">批量导入</el-button>
+      <el-button type="warning" @click="openCreate">+ 新增用户</el-button>
     </div>
 
     <div class="card panel" style="margin-top: 14px">
       <el-table :data="rows" v-loading="loading" stripe>
         <el-table-column prop="username" label="账号" width="150" />
         <el-table-column prop="realName" label="姓名" width="120" />
-        <el-table-column label="角色" width="190">
+        <el-table-column label="角色" width="160">
           <template #default="{ row }">
             <el-select
               :model-value="row.roleCode"
@@ -23,11 +25,24 @@
               :disabled="row.username === 'admin'"
               @change="(v) => changeRole(row, v)"
             >
-              <el-option v-for="r in roles" :key="r.value" :label="r.label" :value="r.value" />
+              <el-option v-for="r in roleOptions" :key="r" :label="roleName(r)" :value="r" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="110">
+        <el-table-column label="所属院系" width="200">
+          <template #default="{ row }">
+            <el-select
+              :model-value="row.deptId || 0"
+              size="small"
+              clearable
+              @change="(v) => changeDept(row, v)"
+            >
+              <el-option label="不限院系" :value="0" />
+              <el-option v-for="d in depts" :key="d.id" :label="d.label" :value="d.id" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
           <template #default="{ row }">
             <el-switch
               :model-value="row.status === 1"
@@ -36,17 +51,18 @@
             />
           </template>
         </el-table-column>
-        <el-table-column label="失败次数" width="100">
+        <el-table-column label="失败次数" width="90">
           <template #default="{ row }">{{ row.failCount }}</template>
         </el-table-column>
-        <el-table-column label="锁定至" width="160">
+        <el-table-column label="锁定至" width="150">
           <template #default="{ row }">{{ row.lockUntil || '—' }}</template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="160" />
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column prop="createdAt" label="创建时间" width="150" />
+        <el-table-column label="操作" width="210" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="resetPwd(row)">重置密码</el-button>
             <el-button v-if="row.lockUntil" link @click="unlock(row)">解锁</el-button>
+            <el-button v-if="row.username !== 'admin'" link type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -62,24 +78,57 @@
         />
       </div>
     </div>
+
+    <el-dialog v-model="createVisible" title="新增用户账号" width="480px">
+      <el-form :model="form" label-width="90px">
+        <el-form-item label="账号">
+          <el-input v-model="form.username" placeholder="登录账号，如 affairs_art" />
+        </el-form-item>
+        <el-form-item label="姓名">
+          <el-input v-model="form.realName" placeholder="真实姓名" />
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="form.roleCode" style="width: 100%">
+            <el-option v-for="r in roleOptions" :key="r" :label="roleName(r)" :value="r" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="所属院系">
+          <el-select v-model="form.deptId" style="width: 100%" clearable placeholder="不限院系">
+            <el-option v-for="d in depts" :key="d.id" :label="d.label" :value="d.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <p class="tiny">初始密码 123456，用户首次登录需修改密码。</p>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="save">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <ImportDialog v-model="importVisible" type="users" @done="search" />
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { userApi } from '../api'
+import { metaApi, userApi } from '../api'
+import ImportDialog from '../components/ImportDialog.vue'
 
-const roles = [
-  { value: 'ADMIN', label: '系统管理员' },
-  { value: 'AFFAIRS', label: '教务管理员' },
-  { value: 'TEACHER', label: '教师' },
-  { value: 'STUDENT', label: '学生' }
-]
 const rows = ref([])
+const depts = ref([])
+const roleOptions = ref([])
 const loading = ref(false)
+const saving = ref(false)
+const createVisible = ref(false)
+const importVisible = ref(false)
 const query = reactive({ keyword: '', roleCode: null })
 const page = reactive({ current: 1, size: 10, total: 0 })
+const form = reactive({ username: '', realName: '', roleCode: 'AFFAIRS', deptId: null })
+
+function roleName(code) {
+  return { ADMIN: '系统管理员', AFFAIRS: '教务管理员', TEACHER: '任课老师', COUNSELOR: '辅导员', STUDENT: '学生' }[code] || code
+}
 
 async function load() {
   loading.value = true
@@ -114,6 +163,12 @@ async function changeRole(row, roleCode) {
   load()
 }
 
+async function changeDept(row, deptId) {
+  await userApi.update(row.id, { roleCode: row.roleCode, status: row.status, deptId: deptId || 0 })
+  ElMessage.success(deptId ? '已限制为本院数据' : '已改为不限院系')
+  load()
+}
+
 async function toggleStatus(row, enabled) {
   await userApi.update(row.id, { roleCode: row.roleCode, status: enabled ? 1 : 0 })
   ElMessage.success(enabled ? '账号已启用' : '账号已禁用')
@@ -124,7 +179,6 @@ async function resetPwd(row) {
   await ElMessageBox.confirm(`确定把「${row.username}」的密码重置为 123456 吗？`, '重置密码', { type: 'warning' })
   await userApi.resetPassword(row.id)
   ElMessage.success('已重置为 123456')
-  load()
 }
 
 async function unlock(row) {
@@ -133,5 +187,35 @@ async function unlock(row) {
   load()
 }
 
-onMounted(load)
+function openCreate() {
+  Object.assign(form, { username: '', realName: '', roleCode: 'AFFAIRS', deptId: null })
+  createVisible.value = true
+}
+
+async function save() {
+  if (!form.username.trim() || !form.realName.trim()) return ElMessage.warning('请输入账号与姓名')
+  saving.value = true
+  try {
+    await userApi.create({ ...form })
+    ElMessage.success('已新增账号，初始密码 123456')
+    createVisible.value = false
+    search()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function remove(row) {
+  await ElMessageBox.confirm(`确定删除账号「${row.username}」吗？`, '删除账号', { type: 'warning' })
+  await userApi.remove(row.id)
+  ElMessage.success('已删除')
+  load()
+}
+
+onMounted(async () => {
+  const m = await metaApi.load()
+  depts.value = m.depts
+  roleOptions.value = ['ADMIN', 'AFFAIRS', 'TEACHER', 'COUNSELOR', 'STUDENT']
+  load()
+})
 </script>

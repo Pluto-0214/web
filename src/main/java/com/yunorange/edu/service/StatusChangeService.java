@@ -2,6 +2,7 @@ package com.yunorange.edu.service;
 
 import com.yunorange.edu.common.BusinessException;
 import com.yunorange.edu.common.PageResult;
+import com.yunorange.edu.domain.ApprovalStage;
 import com.yunorange.edu.domain.Student;
 import com.yunorange.edu.domain.StudentStatusChange;
 import com.yunorange.edu.domain.SysUser;
@@ -64,19 +65,25 @@ public class StatusChangeService {
     private final TeacherService teacherService;
     private final NotificationService notificationService;
     private final CurrentUser currentUser;
+    private final com.yunorange.edu.repository.ApprovalStageRepository approvalStageRepository;
+    private final ScopeHelper scopeHelper;
 
     public StatusChangeService(StudentStatusChangeRepository changeRepository,
                                StudentRepository studentRepository,
                                SysUserRepository userRepository,
                                TeacherService teacherService,
                                NotificationService notificationService,
-                               CurrentUser currentUser) {
+                               CurrentUser currentUser,
+                               com.yunorange.edu.repository.ApprovalStageRepository approvalStageRepository,
+                               ScopeHelper scopeHelper) {
         this.changeRepository = changeRepository;
         this.studentRepository = studentRepository;
         this.userRepository = userRepository;
         this.teacherService = teacherService;
         this.notificationService = notificationService;
         this.currentUser = currentUser;
+        this.approvalStageRepository = approvalStageRepository;
+        this.scopeHelper = scopeHelper;
     }
 
     /* ==================== 查询 ==================== */
@@ -102,6 +109,7 @@ public class StatusChangeService {
 
         final List<Long> classes = scopeClassIds;
         final Long studentId = scopeStudentId;
+        final Long deptScope = scopeHelper.deptId();
 
         Specification<StudentStatusChange> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
@@ -122,6 +130,9 @@ public class StatusChangeService {
             }
             if (studentId != null) {
                 ps.add(cb.equal(root.get("student").get("id"), studentId));
+            }
+            if (deptScope != null) {
+                ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), deptScope));
             }
             return cb.and(ps.toArray(new Predicate[0]));
         };
@@ -186,15 +197,22 @@ public class StatusChangeService {
         if (!"DRAFT".equals(c.getStatus())) {
             throw new BusinessException(409, "只有草稿状态的申请才能提交，当前状态：" + statusText(c.getStatus()));
         }
-        c.setStatus("PENDING_TEACHER");
+        // 审批流配置：辅导员环节关闭时直接进入待教务处终审
+        boolean teacherStage = stageEnabled("TEACHER");
+        c.setStatus(teacherStage ? "PENDING_TEACHER" : "PENDING_AFFAIRS");
         c.setApplyTime(LocalDateTime.now());
         c.setVersion(c.getVersion() + 1);
         changeRepository.save(c);
 
         Student s = c.getStudent();
-        Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
-        notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
-                "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+        if (teacherStage) {
+            Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
+            notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
+                    "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+        } else {
+            notificationService.notifyAllAffairs("CHANGE_SUBMITTED", s.getName() + " 提交了" + c.getChangeType() + "申请",
+                    "申请原因：" + c.getReason() + "。请在「异动审批」中终审。", "CHANGE", c.getId());
+        }
         return toRow(c);
     }
 
@@ -242,6 +260,7 @@ public class StatusChangeService {
         if (!"PENDING_TEACHER".equals(c.getStatus())) {
             throw new BusinessException(409, "该申请不在「待辅导员审核」状态，当前：" + statusText(c.getStatus()));
         }
+        requireStageRole("TEACHER");
         // 辅导员只能审自己班的学生
         Long classId = c.getStudent().getClassInfo().getId();
         if ("COUNSELOR".equals(currentUser.role())) {
@@ -285,6 +304,7 @@ public class StatusChangeService {
 
     @Transactional
     public Dtos.StatusChangeRow audit(Long id, Dtos.AuditRequest req, String auditor) {
+        requireStageRole("AFFAIRS");
         StudentStatusChange c = get(id);
         if (!"PENDING_AFFAIRS".equals(c.getStatus())) {
             throw new BusinessException(409, "该申请不在「待教务处终审」状态，当前：" + statusText(c.getStatus()));
@@ -343,6 +363,30 @@ public class StatusChangeService {
             return s.getUserId();
         }
         return userRepository.findByUsername(s.getStudentNo()).map(SysUser::getId).orElse(null);
+    }
+
+    private ApprovalStage stage(String code) {
+        return approvalStageRepository.findById(code).orElse(null);
+    }
+
+    private boolean stageEnabled(String code) {
+        ApprovalStage s = stage(code);
+        return s == null || (s.getEnabled() != null && s.getEnabled() == 1);
+    }
+
+    private void requireStageRole(String code) {
+        ApprovalStage s = stage(code);
+        if (s == null) {
+            throw new BusinessException("审批环节未配置：" + code);
+        }
+        if (s.getEnabled() == null || s.getEnabled() != 1) {
+            throw new BusinessException(409, s.getStageName() + "环节已停用，无需由你处理");
+        }
+        List<String> allowed = java.util.Arrays.stream(s.getRoleCodes().split(","))
+                .map(String::trim).filter(StringUtils::hasText).toList();
+        if (!allowed.contains(currentUser.role())) {
+            throw new BusinessException(403, "当前角色无权处理「" + s.getStageName() + "」环节");
+        }
     }
 
     private StudentStatusChange get(Long id) {

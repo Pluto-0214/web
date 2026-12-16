@@ -71,6 +71,8 @@ export const exportApi = {
 /** 用户管理（仅管理员） */
 export const userApi = {
   page: (params) => http.get('/users/page', { params }),
+  create: (body) => http.post('/users', body),
+  remove: (id) => http.delete(`/users/${id}`),
   update: (id, body) => http.put(`/users/${id}`, body),
   resetPassword: (id) => http.post(`/users/${id}/reset-password`),
   unlock: (id) => http.post(`/users/${id}/unlock`)
@@ -119,6 +121,7 @@ export const importApi = {
   students: (file) => upload('/import/students', file),
   teachers: (file) => upload('/import/teachers', file),
   scores: (file) => upload('/import/scores', file),
+  users: (file) => upload('/import/users', file),
   template: (type) => http.get(`/import/template/${type}`, { responseType: 'blob' })
 }
 
@@ -126,4 +129,17 @@ export const importApi = {
 export const settingApi = {
   all: () => http.get('/settings'),
   update: (values) => http.put('/settings', values)
+}
+
+/** 角色与权限（RBAC 三表） */
+export const roleApi = {
+  roles: () => http.get('/roles'),
+  permissions: () => http.get('/roles/permissions'),
+  save: (roleCode, codes) => http.put(`/roles/${roleCode}/permissions`, { codes })
+}
+
+/** 审批流配置 */
+export const approvalApi = {
+  stages: () => http.get('/approval/stages'),
+  save: (rows) => http.put('/approval/stages', rows)
 }

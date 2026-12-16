@@ -45,6 +45,7 @@ public class ScoreService {
     private final CurrentUser currentUser;
     private final com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository;
     private final com.yunorange.edu.repository.StudentRepository studentRepository;
+    private final ScopeHelper scopeHelper;
 
     public ScoreService(ScoreRepository scoreRepository,
                         CourseTeacherRepository courseTeacherRepository,
@@ -52,7 +53,8 @@ public class ScoreService {
                         TeacherService teacherService,
                         CurrentUser currentUser,
                         com.yunorange.edu.repository.ScoreChangeLogRepository changeLogRepository,
-                        com.yunorange.edu.repository.StudentRepository studentRepository) {
+                        com.yunorange.edu.repository.StudentRepository studentRepository,
+                        ScopeHelper scopeHelper) {
         this.scoreRepository = scoreRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.courseRepository = courseRepository;
@@ -60,6 +62,7 @@ public class ScoreService {
         this.currentUser = currentUser;
         this.changeLogRepository = changeLogRepository;
         this.studentRepository = studentRepository;
+        this.scopeHelper = scopeHelper;
     }
 
     /** 任课老师的课程下拉 */
@@ -236,9 +239,13 @@ public class ScoreService {
             }
         }
         final List<Long> classes = scopeClassIds;
+        final Long deptScope = scopeHelper.deptId();
 
         Specification<Score> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
+            if (deptScope != null) {
+                ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), deptScope));
+            }
             if (StringUtils.hasText(keyword)) {
                 String like = "%" + keyword.trim() + "%";
                 ps.add(cb.or(

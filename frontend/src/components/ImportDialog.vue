@@ -49,7 +49,7 @@ const loading = ref(false)
 const result = ref(null)
 const fileInput = ref(null)
 
-const titles = { students: '批量导入学生', teachers: '批量导入教师', scores: '批量导入成绩' }
+const titles = { students: '批量导入学生', teachers: '批量导入教师', scores: '批量导入成绩', users: '批量导入用户账号' }
 const title = computed(() => titles[props.type] || '批量导入')
 
 function onPick(e) {

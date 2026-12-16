@@ -50,6 +50,7 @@ public class StudentService {
     private final CurrentUser currentUser;
     private final TeacherService teacherService;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+    private final ScopeHelper scopeHelper;
 
     public StudentService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                           StudentStatusChangeRepository changeRepository, CreditService creditService,
@@ -59,7 +60,8 @@ public class StudentService {
                           com.yunorange.edu.repository.WarningRecordRepository warningRepository,
                           CurrentUser currentUser,
                           TeacherService teacherService,
-                          org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
+                          org.springframework.security.crypto.password.PasswordEncoder passwordEncoder,
+                          ScopeHelper scopeHelper) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
@@ -71,6 +73,7 @@ public class StudentService {
         this.currentUser = currentUser;
         this.teacherService = teacherService;
         this.passwordEncoder = passwordEncoder;
+        this.scopeHelper = scopeHelper;
     }
 
     /** 当前登录人的数据范围：辅导员=本班，学生=本人，教务/管理员=全部 */
@@ -101,6 +104,15 @@ public class StudentService {
             Long classId = s.getClassInfo() == null ? null : s.getClassInfo().getId();
             if (classId == null || !classes.contains(classId)) {
                 throw new BusinessException(403, "只能查看本班学生的档案");
+            }
+        }
+        Long scopedDept = scopeHelper.deptId();
+        if (scopedDept != null) {
+            Long deptId = s.getClassInfo() == null || s.getClassInfo().getMajor() == null
+                    || s.getClassInfo().getMajor().getDept() == null ? null
+                    : s.getClassInfo().getMajor().getDept().getId();
+            if (!scopedDept.equals(deptId)) {
+                throw new BusinessException(403, "只能查看本院学生的档案");
             }
         }
     }
@@ -170,6 +182,10 @@ public class StudentService {
             }
             if (scopeStudent != null) {
                 predicates.add(cb.equal(root.get("id"), scopeStudent));
+            }
+            Long scopedDept = scopeHelper.deptId();
+            if (scopedDept != null) {
+                predicates.add(cb.equal(root.get("classInfo").get("major").get("dept").get("id"), scopedDept));
             }
             return cb.and(predicates.toArray(new Predicate[0]));
         };

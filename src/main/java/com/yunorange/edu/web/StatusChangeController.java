@@ -66,7 +66,7 @@ public class StatusChangeController {
     }
 
     @PostMapping("/{id}/teacher-audit")
-    @PreAuthorize("hasAnyRole('COUNSELOR','ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "辅导员审核", description = "PENDING_TEACHER → PENDING_AFFAIRS / REJECTED")
     public ApiResponse<Dtos.StatusChangeRow> teacherAudit(@PathVariable Long id,
                                                           @RequestBody Dtos.AuditRequest req,
@@ -75,7 +75,7 @@ public class StatusChangeController {
     }
 
     @PostMapping("/{id}/audit")
-    @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "教务处终审", description = "PENDING_AFFAIRS → APPROVED / REJECTED，通过后回写学籍状态")
     public ApiResponse<Dtos.StatusChangeRow> audit(@PathVariable Long id,
                                                    @RequestBody Dtos.AuditRequest req,

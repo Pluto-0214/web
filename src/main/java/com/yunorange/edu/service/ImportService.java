@@ -53,11 +53,13 @@ public class ImportService {
     private final CourseRepository courseRepository;
     private final ScoreRepository scoreRepository;
     private final ScoreService scoreService;
+    private final UserService userService;
 
     public ImportService(StudentService studentService, StudentRepository studentRepository,
                          ClassInfoRepository classInfoRepository, TeacherService teacherService,
                          DepartmentRepository departmentRepository, CourseRepository courseRepository,
-                         ScoreRepository scoreRepository, ScoreService scoreService) {
+                         ScoreRepository scoreRepository, ScoreService scoreService,
+                         UserService userService) {
         this.studentService = studentService;
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
@@ -66,6 +68,7 @@ public class ImportService {
         this.courseRepository = courseRepository;
         this.scoreRepository = scoreRepository;
         this.scoreService = scoreService;
+        this.userService = userService;
     }
 
     private static final DataFormatter FMT = new DataFormatter();
@@ -250,6 +253,54 @@ public class ImportService {
         return result(total, success, errors);
     }
 
+    /* ==================== 用户账号导入 ==================== */
+
+    public Dtos.ImportResult importUsers(MultipartFile file) throws IOException {
+        Map<String, String> roles = Map.of(
+                "系统管理员", "ADMIN", "教务管理员", "AFFAIRS", "任课老师", "TEACHER",
+                "辅导员", "COUNSELOR", "学生", "STUDENT",
+                "ADMIN", "ADMIN", "AFFAIRS", "AFFAIRS", "TEACHER", "TEACHER",
+                "COUNSELOR", "COUNSELOR", "STUDENT", "STUDENT");
+        Map<String, Long> deptIds = new HashMap<>();
+        for (Department d : departmentRepository.findAllByOrderByIdAsc()) {
+            deptIds.put(d.getDeptName(), d.getId());
+        }
+        List<String> errors = new ArrayList<>();
+        int total = 0, success = 0;
+        try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+            Sheet sheet = wb.getSheetAt(0);
+            for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null || cell(row, 0).isEmpty()) {
+                    continue;
+                }
+                total++;
+                try {
+                    String username = cell(row, 0);
+                    String realName = cell(row, 1);
+                    String roleText = cell(row, 2);
+                    String deptName = cell(row, 3);
+                    String role = roles.get(roleText);
+                    if (role == null) {
+                        throw new BusinessException("角色只能填 系统管理员/教务管理员/任课老师/辅导员/学生");
+                    }
+                    Long deptId = null;
+                    if (StringUtils.hasText(deptName)) {
+                        deptId = deptIds.get(deptName);
+                        if (deptId == null) {
+                            throw new BusinessException("院系不存在：" + deptName);
+                        }
+                    }
+                    userService.create(new Dtos.UserCreate(username, realName, role, deptId));
+                    success++;
+                } catch (Exception e) {
+                    errors.add("第 " + (i + 1) + " 行：" + rootMessage(e));
+                }
+            }
+        }
+        return result(total, success, errors);
+    }
+
     /* ==================== 模板下载 ==================== */
 
     public byte[] template(String type) throws IOException {
@@ -267,6 +318,10 @@ public class ImportService {
             case "scores" -> {
                 headers = new String[]{"学号", "课程编号", "学期", "总评成绩", "考试类型（正考/补考/重修/缓考）"};
                 sample = new String[]{"2023010101", "C001", "2025-2026-1", "86", "正考"};
+            }
+            case "users" -> {
+                headers = new String[]{"账号", "姓名", "角色（系统管理员/教务管理员/任课老师/辅导员/学生）", "院系（可留空）"};
+                sample = new String[]{"affairs_art", "艺术学院教务", "教务管理员", "数字媒体与创意设计学院"};
             }
             default -> throw new BusinessException("不支持的导入类型：" + type);
         }

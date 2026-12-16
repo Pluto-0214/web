@@ -52,6 +52,13 @@ public class ImportController {
         return ApiResponse.ok("导入完成", importService.importScores(file));
     }
 
+    @PostMapping("/users")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "批量导入用户账号", description = "初始密码 123456，首登需改密")
+    public ApiResponse<Dtos.ImportResult> users(@RequestParam("file") MultipartFile file) throws IOException {
+        return ApiResponse.ok("导入完成", importService.importUsers(file));
+    }
+
     @GetMapping("/template/{type}")
     @PreAuthorize("hasAnyRole('ADMIN','AFFAIRS')")
     @Operation(summary = "下载导入模板", description = "type：students / teachers / scores")
@@ -61,6 +68,7 @@ public class ImportController {
             case "students" -> "学生导入模板.xlsx";
             case "teachers" -> "教师导入模板.xlsx";
             case "scores" -> "成绩导入模板.xlsx";
+            case "users" -> "用户导入模板.xlsx";
             default -> "导入模板.xlsx";
         };
         String encoded = URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20");

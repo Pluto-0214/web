@@ -43,6 +43,7 @@ public class TeacherService {
     private final ClassInfoRepository classInfoRepository;
     private final DepartmentRepository departmentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ScopeHelper scopeHelper;
 
     public TeacherService(TeacherRepository teacherRepository,
                           CourseTeacherRepository courseTeacherRepository,
@@ -51,7 +52,7 @@ public class TeacherService {
                           CourseRepository courseRepository,
                           ClassInfoRepository classInfoRepository,
                           DepartmentRepository departmentRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder, ScopeHelper scopeHelper) {
         this.teacherRepository = teacherRepository;
         this.courseTeacherRepository = courseTeacherRepository;
         this.classAdvisorRepository = classAdvisorRepository;
@@ -60,6 +61,7 @@ public class TeacherService {
         this.classInfoRepository = classInfoRepository;
         this.departmentRepository = departmentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.scopeHelper = scopeHelper;
     }
 
     /* ==================== 查询 ==================== */
@@ -69,8 +71,12 @@ public class TeacherService {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
+        final Long deptScope = scopeHelper.deptId();
         Specification<Teacher> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
+            if (deptScope != null) {
+                ps.add(cb.equal(root.get("deptId"), deptScope));
+            }
             if (StringUtils.hasText(keyword)) {
                 String like = "%" + keyword.trim() + "%";
                 ps.add(cb.or(cb.like(root.get("name"), like), cb.like(root.get("teacherNo"), like)));

@@ -36,12 +36,21 @@ public class UserService {
     private final SysUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final PermissionService permissionService;
+    private final com.yunorange.edu.repository.DepartmentRepository departmentRepository;
+    private final com.yunorange.edu.repository.StudentRepository studentRepository;
+    private final CurrentUser currentUser;
 
     public UserService(SysUserRepository userRepository, PasswordEncoder passwordEncoder,
-                       PermissionService permissionService) {
+                       PermissionService permissionService,
+                       com.yunorange.edu.repository.DepartmentRepository departmentRepository,
+                       com.yunorange.edu.repository.StudentRepository studentRepository,
+                       CurrentUser currentUser) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.permissionService = permissionService;
+        this.departmentRepository = departmentRepository;
+        this.studentRepository = studentRepository;
+        this.currentUser = currentUser;
     }
 
     @Transactional(readOnly = true)
@@ -72,10 +81,13 @@ public class UserService {
     public Dtos.UserRow update(Long id, Dtos.UserUpdate req) {
         SysUser user = get(id);
         if (StringUtils.hasText(req.roleCode())) {
-            if (!ROLES.contains(req.roleCode())) {
-                throw new BusinessException("角色只能是：" + String.join(" / ", ROLES));
+            if (!permissionService.roleCodes().contains(req.roleCode())) {
+                throw new BusinessException("角色不存在：" + req.roleCode());
             }
             user.setRoleCode(req.roleCode());
+        }
+        if (req.deptId() != null) {
+            user.setDeptId(req.deptId() == 0 ? null : req.deptId());
         }
         if (req.status() != null) {
             if (req.status() != 0 && req.status() != 1) {
@@ -89,6 +101,51 @@ public class UserService {
         }
         userRepository.save(user);
         return toRow(user);
+    }
+
+    /** 新增用户账号（不属于学生/教师的独立管理类账号） */
+    @Transactional
+    public Dtos.UserRow create(Dtos.UserCreate req) {
+        if (req == null || !StringUtils.hasText(req.username()) || !StringUtils.hasText(req.realName())) {
+            throw new BusinessException("请输入账号与姓名");
+        }
+        String username = req.username().trim();
+        if (userRepository.existsByUsername(username)) {
+            throw new BusinessException(409, "账号已存在：" + username);
+        }
+        String role = req.roleCode();
+        if (!StringUtils.hasText(role) || !permissionService.roleCodes().contains(role)) {
+            throw new BusinessException("角色不存在：" + role);
+        }
+        SysUser u = new SysUser();
+        u.setUsername(username);
+        u.setPassword(passwordEncoder.encode(DEFAULT_PASSWORD));
+        u.setRealName(req.realName().trim());
+        u.setRoleCode(role);
+        u.setMustChangePassword(1);
+        u.setStatus(1);
+        u.setDeptId(req.deptId());
+        userRepository.save(u);
+        return toRow(u);
+    }
+
+    /** 删除账号：学生/教师账号必须从学籍/教师管理里操作；不能删自己或内置管理员 */
+    @Transactional
+    public void delete(Long id) {
+        SysUser u = get(id);
+        if ("admin".equals(u.getUsername())) {
+            throw new BusinessException(409, "内置管理员账号不能删除");
+        }
+        if (u.getId().equals(currentUser.id())) {
+            throw new BusinessException(409, "不能删除当前登录的账号");
+        }
+        if (u.getTeacherId() != null) {
+            throw new BusinessException(409, "该账号关联教师，请在「教师管理」中停用，不要直接删除");
+        }
+        if (studentRepository.findByStudentNo(u.getUsername()).isPresent()) {
+            throw new BusinessException(409, "该账号关联学籍，请在「学籍档案」中处理，不要直接删除");
+        }
+        userRepository.delete(u);
     }
 
     /** 重置为初始密码（BCrypt 存储） */
@@ -116,9 +173,15 @@ public class UserService {
     }
 
     private Dtos.UserRow toRow(SysUser u) {
+        String deptName = null;
+        if (u.getDeptId() != null) {
+            deptName = departmentRepository.findById(u.getDeptId())
+                    .map(d -> d.getDeptName()).orElse(null);
+        }
         return new Dtos.UserRow(u.getId(), u.getUsername(), u.getRealName(), u.getRoleCode(),
                 permissionService.roleName(u.getRoleCode()), u.getStatus(), u.getFailCount(),
                 u.getLockUntil() == null ? null : TIME_FMT.format(u.getLockUntil()),
-                u.getCreatedAt() == null ? null : TIME_FMT.format(u.getCreatedAt()));
+                u.getCreatedAt() == null ? null : TIME_FMT.format(u.getCreatedAt()),
+                u.getDeptId(), deptName);
     }
 }

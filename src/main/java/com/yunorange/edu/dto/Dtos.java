@@ -52,11 +52,29 @@ public final class Dtos {
 
     /** 用户管理列表行（不返回密码） */
     public record UserRow(Long id, String username, String realName, String roleCode, String roleName,
-                          Integer status, Integer failCount, String lockUntil, String createdAt) {
+                          Integer status, Integer failCount, String lockUntil, String createdAt,
+                          Long deptId, String deptName) {
     }
 
-    /** 修改角色 / 启停用 */
-    public record UserUpdate(String roleCode, Integer status) {
+    /** 修改角色 / 启停用 / 调整院系 */
+    public record UserUpdate(String roleCode, Integer status, Long deptId) {
+    }
+
+    /** 新增用户账号 */
+    public record UserCreate(String username, String realName, String roleCode, Long deptId) {
+    }
+
+    /** 角色行（RBAC 三表） */
+    public record RoleRow(String roleCode, String roleName, String description, List<String> permissions) {
+    }
+
+    /** 权限行 */
+    public record PermissionRow(String code, String name, String module) {
+    }
+
+    /** 审批环节行 */
+    public record ApprovalStageRow(String stageCode, Integer seq, String stageName, String roleCodes,
+                                   Integer enabled) {
     }
 
     /* ==================== 教师 ==================== */

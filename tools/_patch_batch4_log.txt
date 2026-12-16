@@ -1,0 +1,41 @@
+ok: SysUser deptId
+ok: Dtos 用户/角色/审批
+ok: UserService 构造
+ok: UserService update
+ok: UserService create/delete
+ok: UserService toRow
+ok: UserController 新增/删除
+ok: StatusChangeService 构造
+ok: StatusChangeService 赋值
+ok: StatusChangeService dept 变量
+ok: StatusChangeService dept 条件
+ok: submit 审批流
+ok: submit 通知分流
+ok: teacherAudit 角色校验
+!! 未匹配: noop
+ok: StatusChangeService 环节方法
+ok: audit 角色校验
+ok: teacher-audit 权限
+ok: audit 权限
+ok: StudentService 字段
+ok: StudentService 构造
+ok: StudentService 赋值
+ok: StudentService spec
+ok: StudentService 读权限
+ok: WarningService 字段
+ok: WarningService 构造
+ok: WarningService 赋值
+ok: WarningService spec
+ok: ScoreService 字段
+ok: ScoreService 构造
+ok: ScoreService 赋值
+ok: ScoreService spec
+ok: TeacherService 字段
+ok: TeacherService 构造
+ok: TeacherService 赋值
+ok: TeacherService spec
+ok: GraduationService 字段
+ok: GraduationService 构造
+ok: GraduationService 赋值
+ok: GraduationService batch 范围
+ok: GraduationService spec

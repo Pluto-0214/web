@@ -51,11 +51,13 @@ public class GraduationService {
     private final com.yunorange.edu.repository.GraduationAppealRepository appealRepository;
     private final NotificationService notificationService;
     private final CurrentUser currentUser;
+    private final ScopeHelper scopeHelper;
 
     public GraduationService(GraduationAuditRepository auditRepository, TrainingPlanRepository planRepository,
                              StudentRepository studentRepository, CreditService creditService,
                              com.yunorange.edu.repository.GraduationAppealRepository appealRepository,
-                             NotificationService notificationService, CurrentUser currentUser) {
+                             NotificationService notificationService, CurrentUser currentUser,
+                             ScopeHelper scopeHelper) {
         this.auditRepository = auditRepository;
         this.planRepository = planRepository;
         this.studentRepository = studentRepository;
@@ -63,6 +65,7 @@ public class GraduationService {
         this.appealRepository = appealRepository;
         this.notificationService = notificationService;
         this.currentUser = currentUser;
+        this.scopeHelper = scopeHelper;
     }
 
     /* ==================== 学生查看预审结果与申诉 ==================== */
@@ -172,6 +175,11 @@ public class GraduationService {
         }
         TrainingPlan plan = planRepository.findByMajor_IdAndGrade(majorId, grade)
                 .orElseThrow(() -> new BusinessException("该专业年级还没有配置培养方案"));
+        Long scopedDept = scopeHelper.deptId();
+        if (scopedDept != null && (plan.getMajor() == null || plan.getMajor().getDept() == null
+                || !scopedDept.equals(plan.getMajor().getDept().getId()))) {
+            throw new BusinessException(403, "只能预审本院专业的培养方案");
+        }
 
         List<Student> students = studentRepository.findByClassInfo_Major_IdAndEnrollYear(majorId, grade);
         if (students.isEmpty()) {
@@ -243,6 +251,10 @@ public class GraduationService {
     private Specification<GraduationAudit> buildSpec(String result, String keyword) {
         return (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
+            Long scopedDept = scopeHelper.deptId();
+            if (scopedDept != null) {
+                ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), scopedDept));
+            }
             if (StringUtils.hasText(result)) {
                 ps.add(cb.equal(root.get("result"), result));
             }

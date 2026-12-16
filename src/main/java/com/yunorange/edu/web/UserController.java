@@ -32,6 +32,21 @@ public class UserController {
         return ApiResponse.ok(userService.page(page, size, keyword, roleCode));
     }
 
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "新增用户账号")
+    public ApiResponse<Dtos.UserRow> create(@RequestBody Dtos.UserCreate req) {
+        return ApiResponse.ok("已新增账号（初始密码 123456）", userService.create(req));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "删除用户账号", description = "学生/教师账号请从学籍/教师管理中处理")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        userService.delete(id);
+        return ApiResponse.ok("账号已删除", null);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "修改角色或启停用")

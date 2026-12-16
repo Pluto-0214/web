@@ -54,6 +54,10 @@ public class SysUser {
     @Column(name = "teacher_id")
     private Long teacherId;
 
+    /** 所属院系：非空且不是管理员时，该账号只能看本院数据 */
+    @Column(name = "dept_id")
+    private Long deptId;
+
     /** 1 启用，0 禁用 */
     @Column(nullable = false)
     private Integer status = 1;

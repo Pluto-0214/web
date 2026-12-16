@@ -50,12 +50,13 @@ public class WarningService {
     private final NotificationService notificationService;
     private final com.yunorange.edu.repository.SysUserRepository userRepository;
     private final SettingService settingService;
+    private final ScopeHelper scopeHelper;
 
     public WarningService(WarningRecordRepository warningRepository, ScoreRepository scoreRepository,
                           StudentRepository studentRepository, CreditService creditService,
                           TeacherService teacherService, NotificationService notificationService,
                           com.yunorange.edu.repository.SysUserRepository userRepository,
-                          SettingService settingService) {
+                          SettingService settingService, ScopeHelper scopeHelper) {
         this.warningRepository = warningRepository;
         this.scoreRepository = scoreRepository;
         this.studentRepository = studentRepository;
@@ -64,6 +65,7 @@ public class WarningService {
         this.notificationService = notificationService;
         this.userRepository = userRepository;
         this.settingService = settingService;
+        this.scopeHelper = scopeHelper;
     }
 
     /** 预警落库后同时给学生和辅导员推一条站内通知 */
@@ -142,8 +144,12 @@ public class WarningService {
         int safePage = Math.max(page, 1);
         int safeSize = Math.min(Math.max(size, 1), 100);
 
+        final Long deptScope = scopeHelper.deptId();
         Specification<WarningRecord> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
+            if (deptScope != null) {
+                ps.add(cb.equal(root.get("student").get("classInfo").get("major").get("dept").get("id"), deptScope));
+            }
             if (StringUtils.hasText(status)) {
                 ps.add(cb.equal(root.get("status"), status));
             }
