@@ -56,6 +56,12 @@ public class CreditService {
                 ? List.of()
                 : planCourseRepository.findByPlanIdWithCourse(plan.getId());
 
+        // 有成绩记录（含未发布）的课程：用来区分「未修」「待发布」「已出分」
+        Set<Long> recordedCourses = new HashSet<>();
+        for (Score s : scoreRepository.findByStudentIdWithCourse(studentId)) {
+            recordedCourses.add(s.getCourse().getId());
+        }
+
         // 同一门课可能有正考/补考多条记录，取最高分作为该课程的有效成绩
         Map<Long, Score> bestByCourse = new HashMap<>();
         for (Score s : scoreRepository.findByStudentIdWithCoursePublished(studentId)) {
@@ -86,10 +92,13 @@ public class CreditService {
                 weighted += score.getGradePoint() * course.getCredit();
                 creditSum += course.getCredit();
             }
+            // 没有已发布成绩、但有成绩记录（老师改分后尚未重新发布）→ pending=true
+            boolean pending = score == null && recordedCourses.contains(course.getId());
             rows.add(new Dtos.CourseScoreRow(course.getCourseNo(), course.getCourseName(), course.getCredit(),
                     pc.getCourseType(), score == null ? null : score.getTotalScore(),
                     score == null ? null : score.getGradePoint(), score == null ? null : pass,
-                    score == null ? null : score.getSemester(), score == null ? null : score.getExamType()));
+                    score == null ? null : score.getSemester(), score == null ? null : score.getExamType(),
+                    pending));
         }
 
         // 只统计、只展示培养方案内的课程：保证同一专业的学生必修/选修课程口径一致；

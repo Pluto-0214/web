@@ -50,8 +50,11 @@
       </div>
     </div>
 
-    <el-divider content-position="left">课程成绩（仅已修课程）</el-divider>
-    <el-table :data="takenCourses" size="small" max-height="260" empty-text="暂无已修课程成绩">
+    <el-divider content-position="left">课程成绩</el-divider>
+    <div class="tiny" style="margin: -4px 0 8px; line-height: 1.8">
+      必修课程按专业培养方案固定展示（同专业学生一致）；选修课程只显示已修读的；老师改分后尚未由教务处发布的显示「待发布」。
+    </div>
+    <el-table :data="visibleCourses" size="small" max-height="260" empty-text="暂无课程成绩">
       <el-table-column prop="courseNo" label="课程号" width="100" />
       <el-table-column prop="courseName" label="课程名" min-width="150" />
       <el-table-column prop="courseType" label="性质" width="70" />
@@ -64,7 +67,8 @@
       </el-table-column>
       <el-table-column label="结果" width="90">
         <template #default="{ row }">
-          <el-tag v-if="row.score === null" type="info" effect="plain" round size="small">未修</el-tag>
+          <el-tag v-if="row.pending" type="warning" effect="plain" round size="small">待发布</el-tag>
+          <el-tag v-else-if="row.score === null || row.score === undefined" type="info" effect="plain" round size="small">未修</el-tag>
           <el-tag v-else-if="row.pass" type="success" effect="plain" round size="small">通过</el-tag>
           <el-tag v-else type="danger" effect="plain" round size="small">未通过</el-tag>
         </template>
@@ -100,9 +104,12 @@ import { dash, changeStatusClass, changeStatusText } from '../utils/format'
 
 const props = defineProps({ detail: { type: Object, default: null } })
 const ringSvg = computed(() => (props.detail ? ring(props.detail.credit.percent) : ''))
-// 只展示学生已经修读（有成绩记录）的课程；培养方案里尚未修读的课程不显示
-const takenCourses = computed(() =>
-  (props.detail?.credit?.courses || []).filter((c) => c.score !== null && c.score !== undefined)
+// 必修课程按专业培养方案固定展示（同专业每个学生都相同）；
+// 选修课程只显示已修读（有成绩或待发布）的；未修读的选修课程不显示。
+const visibleCourses = computed(() =>
+  (props.detail?.credit?.courses || []).filter(
+    (c) => c.courseType === '必修' || c.score !== null || c.pending === true
+  )
 )
 
 const STATUS_TYPE = { 在读: 'success', 休学: 'warning', 转专业: 'primary', 退学: 'danger', 毕业: 'info' }

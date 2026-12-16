@@ -210,7 +210,8 @@ public final class Dtos {
     }
 
     public record CourseScoreRow(String courseNo, String courseName, double credit, String courseType,
-                                 Double score, Double gradePoint, Boolean pass, String semester, String examType) {
+                                 Double score, Double gradePoint, Boolean pass, String semester, String examType,
+                                 Boolean pending) {
     }
 
     public record GraduationRow(Long id, Long studentId, String studentNo, String studentName,
