@@ -105,6 +105,7 @@ export const teacherApi = {
 export const scoreApi = {
   courses: () => http.get('/scores/courses'),
   entry: (courseId) => http.get('/scores/entry', { params: { courseId } }),
+  students: (courseId) => http.get('/scores/students', { params: { courseId } }),
   save: (scoreId, totalScore) => http.post(`/scores/${scoreId}`, { scoreId, totalScore }),
   publish: (body) => http.post('/scores/publish', body),
   create: (body) => http.post('/scores', body),

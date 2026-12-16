@@ -6,7 +6,7 @@
         <el-option v-for="c in courses" :key="c.id" :label="c.label" :value="c.id" />
       </el-select>
       <el-button type="warning" @click="openCreate">+ 新增成绩</el-button>
-      <span class="tiny">只显示学号与分数，不含姓名、班级与联系方式（隐私要求）；每次改分都会留痕</span>
+      <span class="tiny">录分表只显示修读本课程的学生（按培养方案）；只显示学号与分数，不含姓名、班级与联系方式；每次改分都会留痕</span>
     </div>
 
     <div class="card panel" style="margin-top: 14px" v-loading="loading">
@@ -49,12 +49,15 @@
     <el-dialog v-model="createVisible" title="新增成绩" width="520px">
       <el-form :model="createForm" label-width="80px">
         <el-form-item label="课程">
-          <el-select v-model="createForm.courseId" style="width: 100%">
+          <el-select v-model="createForm.courseId" style="width: 100%" @change="loadCreateStudents">
             <el-option v-for="c in courses" :key="c.id" :label="c.label" :value="c.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="学号">
-          <el-input v-model="createForm.studentNo" placeholder="如 2023010101" />
+          <el-select v-model="createForm.studentNo" filterable placeholder="选择修读本课程的学生（按学号）" style="width: 100%">
+            <el-option v-for="no in createStudents" :key="no" :label="no" :value="no" />
+          </el-select>
+          <div class="tiny" style="width: 100%; margin-top: 4px">只列出培养方案内修读本课程的学生；未修读本课程的学生不会出现</div>
         </el-form-item>
         <el-form-item label="学期">
           <el-input v-model="createForm.semester" placeholder="如 2025-2026-1" />
@@ -107,6 +110,7 @@ const loading = ref(false)
 const saving = ref(false)
 const createVisible = ref(false)
 const createForm = reactive({ courseId: null, studentNo: '', semester: '', totalScore: 60, examType: '正考' })
+const createStudents = ref([])
 const logVisible = ref(false)
 const logs = ref([])
 
@@ -130,13 +134,19 @@ async function save(row) {
   ElMessage.success(`学号 ${row.studentNo} 已保存：${res.totalScore} 分，绩点 ${res.gradePoint}`)
 }
 
-function openCreate() {
+async function loadCreateStudents() {
+  createForm.studentNo = ''
+  createStudents.value = createForm.courseId ? await scoreApi.students(createForm.courseId) : []
+}
+
+async function openCreate() {
   Object.assign(createForm, { courseId: courseId.value, studentNo: '', semester: '', totalScore: 60, examType: '正考' })
   createVisible.value = true
+  await loadCreateStudents()
 }
 
 async function saveCreate() {
-  if (!createForm.studentNo.trim()) return ElMessage.warning('请填写学号')
+  if (!createForm.studentNo) return ElMessage.warning('请选择学号')
   saving.value = true
   try {
     await scoreApi.create({ ...createForm })

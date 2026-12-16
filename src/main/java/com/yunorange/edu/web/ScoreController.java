@@ -30,6 +30,13 @@ public class ScoreController {
         return ApiResponse.ok(scoreService.myCourses());
     }
 
+    @GetMapping("/students")
+    @PreAuthorize("hasAuthority('score:entry')")
+    @Operation(summary = "可选学生学号", description = "只列出培养方案内修读本课程的学生，不含姓名")
+    public ApiResponse<List<String>> students(@RequestParam Long courseId) {
+        return ApiResponse.ok(scoreService.courseStudentNos(courseId));
+    }
+
     @GetMapping("/entry")
     @PreAuthorize("hasAuthority('score:entry')")
     @Operation(summary = "录分表", description = "只返回学号与分数，不含姓名与联系方式")

@@ -117,6 +117,24 @@ public class ScoreService {
         return options;
     }
 
+    /** 某课程可选的学生学号：只含培养方案内修读该课程的学生（不含姓名，保护隐私） */
+    @Transactional(readOnly = true)
+    public List<String> courseStudentNos(Long courseId) {
+        checkMyCourse(courseId);
+        java.util.Map<String, java.util.Set<Long>> planCache = new java.util.HashMap<>();
+        return studentRepository.findAll().stream()
+                .filter(s -> {
+                    if (s.getClassInfo() == null || s.getClassInfo().getMajor() == null) {
+                        return false;
+                    }
+                    String key = s.getClassInfo().getMajor().getId() + ":" + s.getEnrollYear();
+                    return planCache.computeIfAbsent(key, k -> planCourseIds(s)).contains(courseId);
+                })
+                .map(com.yunorange.edu.domain.Student::getStudentNo)
+                .sorted()
+                .toList();
+    }
+
     /** 任课老师：某门课的录分表（只有学号与分数） */
     @Transactional(readOnly = true)
     public List<Dtos.ScoreEntryRow> entryRows(Long courseId) {
