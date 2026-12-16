@@ -49,8 +49,10 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { noticeApi } from '../api'
+import { useUserStore } from '../stores/user'
 
 const router = useRouter()
+const store = useUserStore()
 const rows = ref([])
 const unread = ref(0)
 const total = ref(0)
@@ -62,13 +64,17 @@ const TYPE_TEXT = {
   CHANGE_SUBMITTED: '异动提交',
   CHANGE_TEACHER_PASSED: '辅导员通过',
   CHANGE_RESULT: '异动结果',
-  WARNING: '学业预警'
+  WARNING: '学业预警',
+  GRAD_APPEAL: '毕业申诉',
+  GRAD_APPEAL_RESULT: '申诉结果'
 }
 const TYPE_TAG = {
   CHANGE_SUBMITTED: 'warning',
   CHANGE_TEACHER_PASSED: 'info',
   CHANGE_RESULT: 'success',
-  WARNING: 'danger'
+  WARNING: 'danger',
+  GRAD_APPEAL: 'warning',
+  GRAD_APPEAL_RESULT: 'success'
 }
 const typeText = (t) => TYPE_TEXT[t] || t
 const typeTag = (t) => TYPE_TAG[t] || 'info'
@@ -85,18 +91,40 @@ async function load() {
   }
 }
 
+/**
+ * 通知对应的目标页面：按 refType + 当前角色拥有的权限决定。
+ * 学生没有「异动审批」「学业预警」等管理页面的权限，所以异动通知进「我的异动申请」，
+ * 学业预警这类没有可去页面的，只标已读不跳转。
+ */
+function targetName(n) {
+  if (n.refType === 'CHANGE') {
+    if (store.has('change:view')) return 'changes'
+    if (store.has('change:apply')) return 'mine-changes'
+    return null
+  }
+  if (n.refType === 'WARNING') {
+    return store.has('warning:view') ? 'warnings' : null
+  }
+  if (n.refType === 'GRADUATION') {
+    if (store.has('graduation:audit')) return 'graduation'
+    if (store.has('student:self')) return 'my-graduation'
+    return null
+  }
+  return null
+}
+
 async function openOne(n) {
   if (n.isRead === 0) {
     await noticeApi.read(n.id)
     n.isRead = 1
     unread.value = Math.max(0, unread.value - 1)
   }
-  // 点异动类通知直接跳到对应的审批/申请页
-  if (n.refType === 'CHANGE') {
-    router.push({ name: 'changes' })
-  } else if (n.refType === 'WARNING') {
-    router.push({ name: 'warnings' })
-  }
+  const name = targetName(n)
+  if (!name) return
+  // 兜底：目标页面需要而当前角色没有的权限 → 只标已读，不跳转、不显示无权限页面
+  const perm = router.resolve({ name }).meta?.perm
+  if (perm && !store.has(perm)) return
+  router.push({ name })
 }
 
 async function readAll() {
