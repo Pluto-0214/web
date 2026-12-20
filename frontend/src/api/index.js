@@ -108,6 +108,7 @@ export const scoreApi = {
   students: (courseId) => http.get('/scores/students', { params: { courseId } }),
   save: (scoreId, totalScore) => http.post(`/scores/${scoreId}`, { scoreId, totalScore }),
   publish: (body) => http.post('/scores/publish', body),
+  publishOne: (scoreId) => http.post(`/scores/${scoreId}/publish`),
   create: (body) => http.post('/scores', body),
   remove: (scoreId) => http.delete(`/scores/${scoreId}`),
   logs: (scoreId) => http.get(`/scores/${scoreId}/logs`),

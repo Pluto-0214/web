@@ -287,6 +287,35 @@ public class ScoreService {
         return updated;
     }
 
+    /** 发布单条成绩（只有少量未发布成绩时，在成绩列表行内直接发布） */
+    @Transactional
+    public Dtos.ScoreEntryRow publishOne(Long scoreId) {
+        if (!currentUser.isAdminOrAffairs()) {
+            throw new BusinessException(403, "只有教务处或管理员可以发布成绩");
+        }
+        Score s = scoreRepository.findById(scoreId)
+                .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));
+        if (s.getPublished() != null && s.getPublished() == 1) {
+            throw new BusinessException(409, "这条成绩已经是已发布状态");
+        }
+        s.setPublished(1);
+        s.setPublishedAt(java.time.LocalDateTime.now());
+        scoreRepository.save(s);
+        com.yunorange.edu.domain.Student st = s.getStudent();
+        Long studentUserId = st.getUserId();
+        if (studentUserId == null) {
+            studentUserId = userRepository.findByUsername(st.getStudentNo()).map(u -> u.getId()).orElse(null);
+        }
+        if (studentUserId != null) {
+            notificationService.scorePublished(studentUserId, s.getCourse().getCourseName(), s.getSemester(),
+                    "总评 " + s.getTotalScore() + " 分（" + s.getExamType() + "），绩点 " + s.getGradePoint(),
+                    s.getCourse().getId());
+        }
+        return new Dtos.ScoreEntryRow(s.getId(), s.getCourse().getId(), s.getCourse().getCourseName(),
+                st.getStudentNo(), s.getSemester(), s.getTotalScore(), s.getGradePoint(), s.getIsPass(),
+                s.getPublished());
+    }
+
     /** 某条成绩的修改记录 */
     @Transactional(readOnly = true)
     public java.util.List<Dtos.ScoreLogRow> logs(Long scoreId) {

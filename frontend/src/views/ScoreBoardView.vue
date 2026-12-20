@@ -15,10 +15,13 @@
         <el-select v-model="publishSemester" placeholder="发布学期" style="width: 150px">
           <el-option v-for="s in semesters" :key="s" :label="s" :value="s" />
         </el-select>
-        <el-button type="success" :disabled="!query.courseId || !publishSemester" @click="publish(true)">发布所选课程</el-button>
-        <el-button :disabled="!query.courseId || !publishSemester" @click="publish(false)">取消发布</el-button>
+        <el-button type="success" @click="publish(true)">发布所选课程</el-button>
+        <el-button @click="publish(false)">取消发布</el-button>
       </template>
       <span v-if="!store.has('score:publish')" class="tiny">{{ store.roleCode === 'COUNSELOR' ? '只显示本班学生' : '可查看全部学生' }}</span>
+    </div>
+    <div v-if="store.has('score:publish')" class="tiny" style="margin-top: 8px; padding-left: 4px">
+      发布方式：只有少量未发布成绩时，直接点成绩行「未发布」旁的「发布」；批量发布请先在左侧选课程、右侧选学期再点「发布所选课程」。
     </div>
 
     <div class="card panel" style="margin-top: 14px">
@@ -37,11 +40,13 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="发布" width="100">
+        <el-table-column label="发布" width="160">
           <template #default="{ row }">
             <el-tag :type="row.published === 1 ? 'success' : 'info'" effect="plain" round>
               {{ row.published === 1 ? '已发布' : '未发布' }}
             </el-tag>
+            <el-button v-if="row.published !== 1 && store.has('score:publish')" link type="primary"
+                       style="margin-left: 6px" @click="publishRow(row)">发布</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -103,8 +108,25 @@ function search() {
 }
 
 async function publish(flag) {
+  if (!query.courseId) return ElMessage.warning('请先在左侧「课程」筛选中选择要操作的课程')
+  if (!publishSemester.value) return ElMessage.warning('请选择右侧的发布学期')
   const n = await scoreApi.publish({ courseId: query.courseId, semester: publishSemester.value, published: flag })
-  ElMessage.success(flag ? `已发布 ${n} 条成绩，学生端现在可见` : `已取消发布 ${n} 条成绩`)
+  if (!n) {
+    ElMessage.warning(flag
+      ? '该课程在所选学期没有未发布的成绩，请检查左侧课程与右侧发布学期是否与要发布的成绩一致'
+      : '该课程在所选学期没有已发布的成绩，请检查课程与发布学期')
+  } else if (flag) {
+    ElMessage.success(`已发布 ${n} 条成绩，学生端现在可见，已通知对应学生`)
+  } else {
+    ElMessage.success(`已取消发布 ${n} 条成绩`)
+  }
+  load()
+}
+
+/** 行内发布单条未发布成绩（只有几条未发布时最方便） */
+async function publishRow(row) {
+  await scoreApi.publishOne(row.scoreId)
+  ElMessage.success(`已发布：${row.studentName}《${row.courseName}》${row.semester}，已通知学生`)
   load()
 }
 

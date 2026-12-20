@@ -78,6 +78,13 @@ public class ScoreController {
         return ApiResponse.ok(scoreService.logs(scoreId));
     }
 
+    @PostMapping("/{scoreId}/publish")
+    @PreAuthorize("hasAuthority('score:publish')")
+    @Operation(summary = "发布单条成绩", description = "只有少量未发布成绩时可在成绩行内直接发布，并通知学生")
+    public ApiResponse<Dtos.ScoreEntryRow> publishOne(@PathVariable Long scoreId) {
+        return ApiResponse.ok("已发布", scoreService.publishOne(scoreId));
+    }
+
     @PostMapping("/publish")
     @PreAuthorize("hasAuthority('score:publish')")
     @Operation(summary = "发布 / 取消发布成绩", description = "按课程 + 学期批量操作；发布后学生端才可见")

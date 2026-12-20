@@ -33,9 +33,9 @@ public interface ScoreRepository extends JpaRepository<Score, Long>, JpaSpecific
     /** 预警生成只看某学期已发布的成绩 */
     List<Score> findBySemesterAndPublished(String semester, Integer published);
 
-    /** 按课程 + 学期批量发布 / 取消发布 */
+    /** 按课程 + 学期批量发布 / 取消发布：只更新状态确实需要变化的行（返回值=实际变更条数） */
     @org.springframework.data.jpa.repository.Modifying
-    @Query("update Score s set s.published = ?3, s.publishedAt = current_timestamp where s.course.id = ?1 and s.semester = ?2")
+    @Query("update Score s set s.published = ?3, s.publishedAt = current_timestamp where s.course.id = ?1 and s.semester = ?2 and (s.published is null or s.published <> ?3)")
     int updatePublished(Long courseId, String semester, Integer published);
 
     /** 删除学籍前检查引用 */

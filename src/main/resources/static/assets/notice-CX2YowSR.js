@@ -1,1 +1,0 @@
-import{G as t}from"./index-BROc8n1C.js";import{n as r}from"./index-CzTeNM5-.js";const n=t("notice",{state:()=>({unread:0}),actions:{setUnread(e){this.unread=Math.max(0,Number(e)||0)},async refresh(){try{const e=await r.my({page:1,size:1});this.unread=e.unread||0}catch{}return this.unread}}});export{n as u};
