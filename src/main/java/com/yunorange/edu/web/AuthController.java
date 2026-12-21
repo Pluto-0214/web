@@ -39,13 +39,13 @@ public class AuthController {
         return ApiResponse.ok("密码已更新", authService.changePassword(auth.getName(), req));
     }
 
-    /** 忘记密码第一步：输入账号获取验证码（演示环境在响应里直接返回验证码） */
-    @PostMapping("/forgot-password/code")
-    public ApiResponse<Dtos.ForgotCodeResponse> forgotCode(@RequestBody Dtos.ForgotRequest req) {
-        return ApiResponse.ok("验证码已生成", passwordResetService.requestCode(req == null ? null : req.username()));
+    /** 忘记密码：获取一张图形验证码（公开接口；点击图片可刷新，不区分大小写） */
+    @GetMapping("/forgot-password/captcha")
+    public ApiResponse<Dtos.CaptchaResponse> forgotCaptcha() {
+        return ApiResponse.ok(passwordResetService.newCaptcha());
     }
 
-    /** 忘记密码第二步：验证码 + 新密码重置密码 */
+    /** 忘记密码：图形验证码 + 新密码重置密码 */
     @PostMapping("/forgot-password/reset")
     public ApiResponse<Void> forgotReset(@RequestBody Dtos.ResetPasswordRequest req) {
         return ApiResponse.ok(passwordResetService.reset(req), null);

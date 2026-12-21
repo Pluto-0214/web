@@ -4,17 +4,14 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/** 忘记密码验证码：一次申请一条，校验成功后作废。 */
+/** 图形验证码（忘记密码用）：一次校验后作废，5 分钟过期。 */
 @Entity
-@Table(name = "password_reset_code")
-public class PasswordResetCode {
+@Table(name = "captcha_code")
+public class CaptchaCode {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @Column(nullable = false, length = 50)
-    private String username;
+    @Column(length = 40)
+    private String id;
 
     @Column(nullable = false, length = 10)
     private String code;
@@ -31,10 +28,8 @@ public class PasswordResetCode {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
+    public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
     public String getCode() { return code; }
     public void setCode(String code) { this.code = code; }
     public LocalDateTime getExpiresAt() { return expiresAt; }

@@ -4,7 +4,7 @@ import http from './http'
 export const authApi = {
   me: () => http.get('/auth/me'),
   changePassword: (body) => http.post('/auth/change-password', body),
-  forgotCode: (username) => http.post('/auth/forgot-password/code', { username }),
+  captcha: () => http.get('/auth/forgot-password/captcha'),
   forgotReset: (body) => http.post('/auth/forgot-password/reset', body)
 }
 

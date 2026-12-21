@@ -1,128 +1,104 @@
 package com.yunorange.edu.service;
 
 import com.yunorange.edu.common.BusinessException;
+import com.yunorange.edu.domain.CaptchaCode;
 import com.yunorange.edu.domain.OperationLog;
-import com.yunorange.edu.domain.PasswordResetCode;
-import com.yunorange.edu.domain.Student;
 import com.yunorange.edu.domain.SysUser;
-import com.yunorange.edu.domain.Teacher;
 import com.yunorange.edu.dto.Dtos;
+import com.yunorange.edu.repository.CaptchaCodeRepository;
 import com.yunorange.edu.repository.OperationLogRepository;
-import com.yunorange.edu.repository.PasswordResetCodeRepository;
-import com.yunorange.edu.repository.StudentRepository;
 import com.yunorange.edu.repository.SysUserRepository;
-import com.yunorange.edu.repository.TeacherRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Base64;
+import java.util.UUID;
 
 /**
- * 忘记密码（自助找回）：
+ * 忘记密码（图形验证码自助重置）：
  * <ol>
- *   <li>输入账号申请验证码：6 位数字、5 分钟有效、60 秒内不重复发送、最多校验 5 次；</li>
- *   <li>输入验证码 + 新密码：新密码规则与改密一致（至少 8 位且同时含字母和数字），
+ *   <li>打开页面时生成一张图形验证码（4 位字母数字、不区分大小写、5 分钟有效、最多校验 5 次、点击图片可刷新）；</li>
+ *   <li>输入账号、新密码、确认新密码与图形验证码；新密码规则与改密一致（至少 8 位且同时含字母和数字），
  *       不能是初始密码 123456 或与原密码相同；</li>
  *   <li>重置成功后旧令牌全部失效（令牌版本 +1），需要重新登录。</li>
  * </ol>
- *
- * <p>说明：课程演示环境没有接入短信/邮箱通道，验证码在接口响应里返回并由页面显示；
- * 生产环境应改为短信或邮件发送，此处仅为演示。</p>
  */
 @Service
 public class PasswordResetService {
 
-    private static final int CODE_EXPIRE_MINUTES = 5;
-    private static final int RESEND_SECONDS = 60;
+    private static final char[] CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
+    private static final int CODE_LENGTH = 4;
+    private static final int EXPIRE_MINUTES = 5;
     private static final int MAX_ATTEMPTS = 5;
     private static final String INITIAL_PASSWORD = "123456";
 
     private final SysUserRepository userRepository;
-    private final PasswordResetCodeRepository resetRepository;
-    private final StudentRepository studentRepository;
-    private final TeacherRepository teacherRepository;
+    private final CaptchaCodeRepository captchaRepository;
     private final PasswordEncoder passwordEncoder;
     private final OperationLogRepository logRepository;
     private final SecureRandom random = new SecureRandom();
 
     public PasswordResetService(SysUserRepository userRepository,
-                                PasswordResetCodeRepository resetRepository,
-                                StudentRepository studentRepository,
-                                TeacherRepository teacherRepository,
+                                CaptchaCodeRepository captchaRepository,
                                 PasswordEncoder passwordEncoder,
                                 OperationLogRepository logRepository) {
         this.userRepository = userRepository;
-        this.resetRepository = resetRepository;
-        this.studentRepository = studentRepository;
-        this.teacherRepository = teacherRepository;
+        this.captchaRepository = captchaRepository;
         this.passwordEncoder = passwordEncoder;
         this.logRepository = logRepository;
     }
 
-    /** 第一步：申请验证码 */
+    /** 生成一张图形验证码：返回图片（base64 PNG）与验证码 id */
     @Transactional
-    public Dtos.ForgotCodeResponse requestCode(String username) {
-        if (!StringUtils.hasText(username)) {
-            throw new BusinessException("请输入账号");
-        }
-        String uname = username.trim();
-        SysUser user = userRepository.findByUsername(uname)
-                .orElseThrow(() -> new BusinessException(404, "账号不存在，请检查账号是否输入正确"));
-        if (user.getStatus() != null && user.getStatus() == 0) {
-            throw new BusinessException(403, "该账号已被禁用，请联系管理员");
-        }
+    public Dtos.CaptchaResponse newCaptcha() {
         LocalDateTime now = LocalDateTime.now();
-        String maskedPhone = maskPhone(phoneOf(user));
+        captchaRepository.deleteByExpiresAtBefore(now.minusDays(1));
 
-        // 60 秒内重复申请：直接返回上一条验证码（避免反复发短信/演示时刷验证码）
-        PasswordResetCode latest = resetRepository.findTopByUsernameOrderByIdDesc(uname).orElse(null);
-        if (latest != null && (latest.getUsed() == null || latest.getUsed() == 0)
-                && latest.getExpiresAt() != null && latest.getExpiresAt().isAfter(now)
-                && latest.getCreatedAt() != null && latest.getCreatedAt().isAfter(now.minusSeconds(RESEND_SECONDS))) {
-            long wait = Math.max(1, RESEND_SECONDS - Duration.between(latest.getCreatedAt(), now).getSeconds());
-            long left = Math.max(1, Duration.between(now, latest.getExpiresAt()).getSeconds());
-            return new Dtos.ForgotCodeResponse(uname, maskedPhone, latest.getCode(),
-                    (int) Math.min(left, CODE_EXPIRE_MINUTES * 60L), wait);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < CODE_LENGTH; i++) {
+            sb.append(CHARS[random.nextInt(CHARS.length)]);
         }
+        String code = sb.toString();
+        String id = UUID.randomUUID().toString().replace("-", "");
 
-        // 旧验证码全部作废
-        for (PasswordResetCode old : resetRepository.findByUsername(uname)) {
-            if (old.getUsed() == null || old.getUsed() == 0) {
-                old.setUsed(1);
-                resetRepository.save(old);
-            }
-        }
-
-        PasswordResetCode rec = new PasswordResetCode();
-        rec.setUsername(uname);
-        rec.setCode(String.format("%06d", random.nextInt(1_000_000)));
-        rec.setExpiresAt(now.plusMinutes(CODE_EXPIRE_MINUTES));
+        CaptchaCode rec = new CaptchaCode();
+        rec.setId(id);
+        rec.setCode(code);
+        rec.setExpiresAt(now.plusMinutes(EXPIRE_MINUTES));
         rec.setUsed(0);
         rec.setAttempts(0);
         rec.setCreatedAt(now);
-        resetRepository.save(rec);
+        captchaRepository.save(rec);
 
-        return new Dtos.ForgotCodeResponse(uname, maskedPhone, rec.getCode(),
-                CODE_EXPIRE_MINUTES * 60, RESEND_SECONDS);
+        byte[] png = render(code);
+        String base64 = "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
+        return new Dtos.CaptchaResponse(id, base64, EXPIRE_MINUTES * 60);
     }
 
-    /** 第二步：验证码 + 新密码重置 */
+    /** 验证码 + 新密码重置密码 */
     @Transactional
     public String reset(Dtos.ResetPasswordRequest req) {
         if (req == null || !StringUtils.hasText(req.username())
-                || !StringUtils.hasText(req.code()) || !StringUtils.hasText(req.newPassword())) {
-            throw new BusinessException("请填写账号、验证码与新密码");
+                || !StringUtils.hasText(req.captchaId())
+                || !StringUtils.hasText(req.captchaCode())
+                || !StringUtils.hasText(req.newPassword())) {
+            throw new BusinessException("请填写账号、新密码与图形验证码");
         }
         String uname = req.username().trim();
-        SysUser user = userRepository.findByUsername(uname)
-                .orElseThrow(() -> new BusinessException("账号不存在：" + uname));
-        if (user.getStatus() != null && user.getStatus() == 0) {
-            throw new BusinessException(403, "该账号已被禁用，请联系管理员");
-        }
 
         String newPwd = req.newPassword().trim();
         if (newPwd.length() < 8) {
@@ -134,31 +110,40 @@ public class PasswordResetService {
         if (INITIAL_PASSWORD.equals(newPwd)) {
             throw new BusinessException("新密码不能使用初始密码 123456");
         }
-        if (passwordEncoder.matches(newPwd, user.getPassword())) {
-            throw new BusinessException("新密码不能与原密码相同");
-        }
 
         LocalDateTime now = LocalDateTime.now();
-        PasswordResetCode rec = resetRepository.findTopByUsernameOrderByIdDesc(uname).orElse(null);
-        if (rec == null || rec.getUsed() != null && rec.getUsed() == 1) {
-            throw new BusinessException("请先获取验证码");
+        CaptchaCode rec = captchaRepository.findById(req.captchaId().trim())
+                .orElseThrow(() -> new BusinessException("图形验证码已失效，请点击图片刷新"));
+        if (rec.getUsed() != null && rec.getUsed() == 1) {
+            throw new BusinessException("图形验证码已失效，请点击图片刷新");
         }
         if (rec.getExpiresAt() == null || rec.getExpiresAt().isBefore(now)) {
-            throw new BusinessException("验证码已过期，请重新获取");
+            throw new BusinessException("图形验证码已过期，请点击图片刷新");
         }
         int attempts = rec.getAttempts() == null ? 0 : rec.getAttempts();
         if (attempts >= MAX_ATTEMPTS) {
-            throw new BusinessException("验证码错误次数过多，请重新获取验证码");
+            throw new BusinessException("图形验证码错误次数过多，请点击图片刷新验证码");
         }
-        String inputCode = req.code().trim();
-        if (!rec.getCode().equals(inputCode)) {
+        if (!rec.getCode().equalsIgnoreCase(req.captchaCode().trim())) {
             rec.setAttempts(attempts + 1);
-            resetRepository.save(rec);
+            captchaRepository.save(rec);
             int left = MAX_ATTEMPTS - (attempts + 1);
             if (left <= 0) {
-                throw new BusinessException("验证码错误次数过多，请重新获取验证码");
+                throw new BusinessException("图形验证码错误次数过多，请点击图片刷新验证码");
             }
-            throw new BusinessException("验证码不正确，还可尝试 " + left + " 次");
+            throw new BusinessException("图形验证码不正确，还可尝试 " + left + " 次");
+        }
+        // 验证码校验通过后立即作废（一次一用）
+        rec.setUsed(1);
+        captchaRepository.save(rec);
+
+        SysUser user = userRepository.findByUsername(uname)
+                .orElseThrow(() -> new BusinessException("账号不存在，请检查账号是否输入正确"));
+        if (user.getStatus() != null && user.getStatus() == 0) {
+            throw new BusinessException(403, "该账号已被禁用，请联系管理员");
+        }
+        if (passwordEncoder.matches(newPwd, user.getPassword())) {
+            throw new BusinessException("新密码不能与原密码相同");
         }
 
         // 重置密码：清除首登改密标记、失败/锁定状态；令牌版本 +1 让旧设备令牌立即失效
@@ -170,47 +155,57 @@ public class PasswordResetService {
         user.setLockUntil(null);
         userRepository.save(user);
 
-        rec.setUsed(1);
-        resetRepository.save(rec);
-        for (PasswordResetCode other : resetRepository.findByUsername(uname)) {
-            if (other.getId() != null && !other.getId().equals(rec.getId())
-                    && (other.getUsed() == null || other.getUsed() == 0)) {
-                other.setUsed(1);
-                resetRepository.save(other);
-            }
-        }
-
         OperationLog log = new OperationLog();
         log.setUsername(uname);
         log.setAction("找回密码");
-        log.setDetail("通过验证码重置密码");
+        log.setDetail("通过图形验证码重置密码");
         logRepository.save(log);
 
         return "密码已重置，请使用新密码登录";
     }
 
-    private String phoneOf(SysUser u) {
-        try {
-            if (u.getTeacherId() != null) {
-                return teacherRepository.findById(u.getTeacherId()).map(Teacher::getPhone).orElse(null);
-            }
-            if ("STUDENT".equals(u.getRoleCode())) {
-                return studentRepository.findByStudentNo(u.getUsername()).map(Student::getPhone).orElse(null);
-            }
-        } catch (Exception ignored) {
-            // 手机号只用于页面提示，取不到不影响找回密码
-        }
-        return null;
-    }
+    /* ==================== 图形验证码绘制 ==================== */
 
-    private static String maskPhone(String phone) {
-        if (!StringUtils.hasText(phone)) {
-            return null;
+    private byte[] render(String code) {
+        int w = 128, h = 44;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g.setColor(new Color(244, 249, 255));
+            g.fillRect(0, 0, w, h);
+
+            // 干扰线
+            for (int i = 0; i < 5; i++) {
+                g.setColor(new Color(150 + random.nextInt(70), 170 + random.nextInt(60), 215 + random.nextInt(35)));
+                g.setStroke(new BasicStroke(1.2f + random.nextFloat()));
+                g.drawLine(random.nextInt(w), random.nextInt(h), random.nextInt(w), random.nextInt(h));
+            }
+            // 噪点
+            for (int i = 0; i < 45; i++) {
+                g.setColor(new Color(150 + random.nextInt(70), 165 + random.nextInt(70), 200 + random.nextInt(50)));
+                g.fillOval(random.nextInt(w), random.nextInt(h), 2, 2);
+            }
+            // 字符：轻微旋转 + 随机深浅蓝色
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 27));
+            for (int i = 0; i < code.length(); i++) {
+                AffineTransform old = g.getTransform();
+                int x = 16 + i * 26 + random.nextInt(4);
+                int y = 31 + random.nextInt(6);
+                g.rotate(Math.toRadians(random.nextInt(25) - 12), x, y);
+                g.setColor(new Color(20 + random.nextInt(60), 60 + random.nextInt(80), 145 + random.nextInt(70)));
+                g.drawString(String.valueOf(code.charAt(i)), x, y);
+                g.setTransform(old);
+            }
+        } finally {
+            g.dispose();
         }
-        String p = phone.trim();
-        if (p.length() < 7) {
-            return "****";
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(img, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new BusinessException("图形验证码生成失败，请重试");
         }
-        return p.substring(0, 3) + "****" + p.substring(p.length() - 4);
     }
 }
