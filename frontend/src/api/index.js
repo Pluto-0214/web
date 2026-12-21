@@ -3,7 +3,9 @@ import http from './http'
 /** 认证 */
 export const authApi = {
   me: () => http.get('/auth/me'),
-  changePassword: (body) => http.post('/auth/change-password', body)
+  changePassword: (body) => http.post('/auth/change-password', body),
+  forgotCode: (username) => http.post('/auth/forgot-password/code', { username }),
+  forgotReset: (body) => http.post('/auth/forgot-password/reset', body)
 }
 
 /** 基础数据（院系/专业/班级/学期/异动类型） */

@@ -30,6 +30,19 @@ public final class Dtos {
     public record ChangePasswordRequest(String oldPassword, String newPassword) {
     }
 
+    /** 忘记密码：申请验证码 */
+    public record ForgotRequest(String username) {
+    }
+
+    /** 忘记密码：验证码申请结果（演示环境直接返回验证码，生产环境应改为短信/邮件发送） */
+    public record ForgotCodeResponse(String username, String maskedPhone, String demoCode,
+                                     int expiresInSeconds, long resendAfterSeconds) {
+    }
+
+    /** 忘记密码：验证码 + 新密码 */
+    public record ResetPasswordRequest(String username, String code, String newPassword) {
+    }
+
     /** 批量导入结果：总数 / 成功 / 失败 + 失败原因 */
     public record ImportResult(int total, int success, int failed, List<String> errors) {
     }

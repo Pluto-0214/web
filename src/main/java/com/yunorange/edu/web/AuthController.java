@@ -19,9 +19,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final com.yunorange.edu.service.PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, com.yunorange.edu.service.PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
     }
 
     /** 登录：不需要令牌 */
@@ -35,6 +37,18 @@ public class AuthController {
     public ApiResponse<Dtos.LoginResponse> changePassword(@RequestBody Dtos.ChangePasswordRequest req, Authentication auth) {
         // 返回新的令牌与用户信息，前端直接写入登录态并进入系统
         return ApiResponse.ok("密码已更新", authService.changePassword(auth.getName(), req));
+    }
+
+    /** 忘记密码第一步：输入账号获取验证码（演示环境在响应里直接返回验证码） */
+    @PostMapping("/forgot-password/code")
+    public ApiResponse<Dtos.ForgotCodeResponse> forgotCode(@RequestBody Dtos.ForgotRequest req) {
+        return ApiResponse.ok("验证码已生成", passwordResetService.requestCode(req == null ? null : req.username()));
+    }
+
+    /** 忘记密码第二步：验证码 + 新密码重置密码 */
+    @PostMapping("/forgot-password/reset")
+    public ApiResponse<Void> forgotReset(@RequestBody Dtos.ResetPasswordRequest req) {
+        return ApiResponse.ok(passwordResetService.reset(req), null);
     }
 
     /** 当前登录用户：前端刷新页面后用它恢复身份与菜单权限 */

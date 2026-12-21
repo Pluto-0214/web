@@ -19,6 +19,7 @@ export function homePath(store) {
 const routes = [
   { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { layout: 'blank' } },
   { path: '/change-password', name: 'change-password', component: () => import('../views/ChangePasswordView.vue'), meta: { layout: 'blank' } },
+  { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue'), meta: { layout: 'blank' } },
   {
     path: '/',
     component: () => import('../layouts/MainLayout.vue'),
@@ -58,7 +59,7 @@ function profileReady(user) {
 
 router.beforeEach(async (to) => {
   const store = useUserStore()
-  if (to.name === 'login') {
+  if (to.name === 'login' || to.name === 'forgot-password') {
     return true
   }
   if (!store.token) {

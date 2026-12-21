@@ -33,6 +33,8 @@ public class OpLogAspect {
 
     private static final Map<String, String> NAMES = Map.ofEntries(
             Map.entry("AuthController.changePassword", "修改密码"),
+            Map.entry("AuthController.forgotCode", "忘记密码-申请验证码"),
+            Map.entry("AuthController.forgotReset", "忘记密码-重置密码"),
             Map.entry("StudentController.create", "新增学籍"),
             Map.entry("StudentController.update", "修改学籍"),
             Map.entry("StudentController.delete", "删除学籍"),

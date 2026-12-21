@@ -60,6 +60,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                     // 登录接口、接口文档与静态页面必须放行，否则打不开
                     .requestMatchers("/api/auth/login").permitAll()
+                    .requestMatchers("/api/auth/forgot-password/**").permitAll()
                     .requestMatchers("/doc.html", "/webjars/**", "/v3/api-docs/**",
                             "/swagger-ui/**", "/swagger-resources/**", "/favicon.ico").permitAll()
                     .requestMatchers("/", "/index.html", "/assets/**", "/error").permitAll()

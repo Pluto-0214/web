@@ -46,6 +46,9 @@
           <el-form-item label="密码">
             <el-input v-model="form.password" type="password" placeholder="请输入密码" size="large" show-password />
           </el-form-item>
+          <div style="display: flex; justify-content: flex-end; margin: -6px 0 12px">
+            <router-link to="/forgot-password" style="font-size: 12.5px; color: #2b6be8; text-decoration: none">忘记密码？</router-link>
+          </div>
           <el-button type="primary" size="large" :loading="loading" @click="onSubmit">进入系统</el-button>
         </el-form>
       </div>
