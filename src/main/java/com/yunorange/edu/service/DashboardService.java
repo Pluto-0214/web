@@ -17,8 +17,8 @@ import java.util.*;
  * 驾驶舱统计服务（对应 RPT-01）。
  *
  * <p>数据范围：辅导员只统计自己管理班级（class_advisor）的学生、异动、成绩、预警与毕业审核；
- * 管理员 / 教务统计全校。演示数据只有 120 个学生、约 1000 条成绩，内存聚合足够；
- * 数据量变大时可换成数据库 GROUP BY。</p>
+ * 院系教务只统计本院的同类数据；管理员 / 教务处统计全校。演示数据只有 120 个学生、约 1000 条成绩，
+ * 内存聚合足够；数据量变大时可换成数据库 GROUP BY。</p>
  */
 @Service
 public class DashboardService {
@@ -31,11 +31,12 @@ public class DashboardService {
     private final WarningRecordRepository warningRepository;
     private final CurrentUser currentUser;
     private final TeacherService teacherService;
+    private final ScopeHelper scopeHelper;
 
     public DashboardService(StudentRepository studentRepository, ClassInfoRepository classInfoRepository,
                             StudentStatusChangeRepository changeRepository, ScoreRepository scoreRepository,
                             GraduationAuditRepository auditRepository, WarningRecordRepository warningRepository,
-                            CurrentUser currentUser, TeacherService teacherService) {
+                            CurrentUser currentUser, TeacherService teacherService, ScopeHelper scopeHelper) {
         this.studentRepository = studentRepository;
         this.classInfoRepository = classInfoRepository;
         this.changeRepository = changeRepository;
@@ -44,26 +45,43 @@ public class DashboardService {
         this.warningRepository = warningRepository;
         this.currentUser = currentUser;
         this.teacherService = teacherService;
+        this.scopeHelper = scopeHelper;
     }
 
     @Transactional(readOnly = true)
     public Dtos.DashboardData summary() {
-        // ---------- 0. 数据范围：辅导员只看自己带的班 ----------
+        // ---------- 0. 数据范围：辅导员只看自己带的班；院系教务只看本院 ----------
         Set<Long> classScope = null;
         if ("COUNSELOR".equals(currentUser.role())) {
             classScope = new HashSet<>(teacherService.classIdsOfTeacher(currentUser.teacherId()));
         }
         final Set<Long> classSet = classScope;
 
-        List<Student> students = studentRepository.findAll().stream()
-                .filter(s -> classSet == null || (s.getClassInfo() != null && classSet.contains(s.getClassInfo().getId())))
-                .toList();
-        Set<Long> studentIds = students.stream().map(Student::getId).collect(java.util.stream.Collectors.toSet());
-
         Map<Long, ClassInfo> classMap = new HashMap<>();
         for (ClassInfo c : classInfoRepository.findAllWithMajor()) {
             classMap.put(c.getId(), c);
         }
+
+        // 院系教务账号所属院系（ADMIN/COUNSELOR/STUDENT 返回 null，不限制）
+        final Long deptScope = scopeHelper.deptId();
+        final Map<Long, ClassInfo> classLookup = classMap;
+        List<Student> students = studentRepository.findAll().stream()
+                .filter(s -> {
+                    Long classId = s.getClassInfo() == null ? null : s.getClassInfo().getId();
+                    if (classSet != null && (classId == null || !classSet.contains(classId))) {
+                        return false;
+                    }
+                    if (deptScope != null) {
+                        ClassInfo c = classId == null ? null : classLookup.get(classId);
+                        if (c == null || c.getMajor() == null || c.getMajor().getDept() == null
+                                || !deptScope.equals(c.getMajor().getDept().getId())) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .toList();
+        Set<Long> studentIds = students.stream().map(Student::getId).collect(java.util.stream.Collectors.toSet());
 
         // ---------- 1. 学籍状态分布 ----------
         Map<String, Integer> statusCount = new LinkedHashMap<>();
@@ -92,7 +110,7 @@ public class DashboardService {
 
         // ---------- 3. 异动趋势与待审核数 ----------
         List<StudentStatusChange> changes = changeRepository.findAll().stream()
-                .filter(c -> classSet == null || (c.getStudent() != null && studentIds.contains(c.getStudent().getId())))
+                .filter(c -> c.getStudent() != null && studentIds.contains(c.getStudent().getId()))
                 .toList();
         long pendingChanges = changes.stream()
                 .filter(c -> "PENDING_TEACHER".equals(c.getStatus()) || "PENDING_AFFAIRS".equals(c.getStatus()))
@@ -114,7 +132,7 @@ public class DashboardService {
 
         // ---------- 4. 成绩分布、平均绩点 ----------
         List<Score> scores = scoreRepository.findAll().stream()
-                .filter(sc -> classSet == null || (sc.getStudent() != null && studentIds.contains(sc.getStudent().getId())))
+                .filter(sc -> sc.getStudent() != null && studentIds.contains(sc.getStudent().getId()))
                 .toList();
         int[] bands = new int[5];
         double weighted = 0, creditSum = 0;
@@ -149,14 +167,14 @@ public class DashboardService {
 
         // ---------- 6. 毕业审核与待处理预警 ----------
         List<GraduationAudit> audits = auditRepository.findAll().stream()
-                .filter(a -> classSet == null || (a.getStudent() != null && studentIds.contains(a.getStudent().getId())))
+                .filter(a -> a.getStudent() != null && studentIds.contains(a.getStudent().getId()))
                 .toList();
         long pass = audits.stream().filter(a -> "PASS".equals(a.getResult())).count();
         long fail = audits.stream().filter(a -> "FAIL".equals(a.getResult())).count();
         long audited = pass + fail;
         double passRate = audited > 0 ? CreditService.round2(pass * 100.0 / audited) : 0;
         long warningOpen = warningRepository.findAll().stream()
-                .filter(w -> classSet == null || (w.getStudent() != null && studentIds.contains(w.getStudent().getId())))
+                .filter(w -> w.getStudent() != null && studentIds.contains(w.getStudent().getId()))
                 .filter(w -> "未处理".equals(w.getStatus()))
                 .count();
 
