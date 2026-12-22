@@ -52,7 +52,7 @@
 
     <el-divider content-position="left">课程成绩</el-divider>
     <div class="tiny" style="margin: -4px 0 8px; line-height: 1.8">
-      必修课程按专业培养方案固定展示（同专业学生一致）；选修课程只显示已修读的；老师改分后尚未由教务处发布的显示「待发布」。
+      必修课程按专业培养方案固定展示（同专业学生一致）；选修课程只显示已修读的；老师改分后尚未由院系教务发布的显示「待发布」。
     </div>
     <el-table :data="visibleCourses" size="small" max-height="260" empty-text="暂无课程成绩">
       <el-table-column prop="courseNo" label="课程号" width="100" />

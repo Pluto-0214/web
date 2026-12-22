@@ -258,7 +258,7 @@ public class ImportService {
 
     public Dtos.ImportResult importUsers(MultipartFile file) throws IOException {
         Map<String, String> roles = Map.of(
-                "系统管理员", "ADMIN", "教务管理员", "AFFAIRS", "任课老师", "TEACHER",
+                "系统管理员", "ADMIN", "院系教务", "AFFAIRS", "任课老师", "TEACHER",
                 "辅导员", "COUNSELOR", "学生", "STUDENT",
                 "ADMIN", "ADMIN", "AFFAIRS", "AFFAIRS", "TEACHER", "TEACHER",
                 "COUNSELOR", "COUNSELOR", "STUDENT", "STUDENT");
@@ -283,7 +283,7 @@ public class ImportService {
                     String deptName = cell(row, 3);
                     String role = roles.get(roleText);
                     if (role == null) {
-                        throw new BusinessException("角色只能填 系统管理员/教务管理员/任课老师/辅导员/学生");
+                        throw new BusinessException("角色只能填 系统管理员/院系教务/任课老师/辅导员/学生");
                     }
                     Long deptId = null;
                     if (StringUtils.hasText(deptName)) {
@@ -321,8 +321,8 @@ public class ImportService {
                 sample = new String[]{"2023010101", "C001", "2025-2026-1", "86", "正考"};
             }
             case "users" -> {
-                headers = new String[]{"账号", "姓名", "角色（系统管理员/教务管理员/任课老师/辅导员/学生）", "院系（可留空）"};
-                sample = new String[]{"affairs_art", "艺术学院教务", "教务管理员", "数字媒体与创意设计学院"};
+                headers = new String[]{"账号", "姓名", "角色（系统管理员/院系教务/任课老师/辅导员/学生）", "院系（可留空）"};
+                sample = new String[]{"affairs_art", "艺术学院教务", "院系教务", "数字媒体与创意设计学院"};
             }
             default -> throw new BusinessException("不支持的导入类型：" + type);
         }

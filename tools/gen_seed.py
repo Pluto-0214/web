@@ -97,7 +97,7 @@ w("-- 登录账号：统一初始密码 123456（BCrypt 存储）")
 w("INSERT INTO sys_user (id, username, password, real_name, role_code, status) VALUES")
 users = []
 users.append((1, "admin", "{{BCRYPT}}", "系统管理员", "ADMIN"))
-users.append((2, "affairs", "{{BCRYPT}}", "教务处-王老师", "AFFAIRS"))
+users.append((2, "affairs", "{{BCRYPT}}", "院系教务-王老师", "AFFAIRS"))
 users.append((3, "teacher", "{{BCRYPT}}", "刘教授", "TEACHER"))
 rows = [f"({i}, '{u}', '{p}', '{n}', '{r}', 1)" for (i, u, p, n, r) in users]
 w(",\n".join(rows) + ";")
@@ -251,7 +251,7 @@ rows = []
 for i, (ctype, reason, status) in enumerate(CHANGE_TYPES):
     stu = students[i * 7 % len(students)]
     apply_t = f"2026-11-{10 + i % 12:02d} 09:{10 + i:02d}:00"
-    audit_by = "'教务处-王老师'" if status in ("APPROVED", "REJECTED", "ARCHIVED") else "NULL"
+    audit_by = "'院系教务-王老师'" if status in ("APPROVED", "REJECTED", "ARCHIVED") else "NULL"
     if status == "REJECTED":
         opinion = f"'{ctype}材料不完整，请补充相关证明后重新提交'"
     elif status in ("APPROVED", "ARCHIVED"):

@@ -11,7 +11,7 @@ export const STUDENT_STATUS_CLASS = {
 export const CHANGE_STATUS = {
   DRAFT: ['草稿', 'tag-gray'],
   PENDING_TEACHER: ['待辅导员审核', 'tag-orange'],
-  PENDING_AFFAIRS: ['待教务处终审', 'tag-orange'],
+  PENDING_AFFAIRS: ['待院系教务终审', 'tag-orange'],
   APPROVED: ['已通过', 'tag-mint'],
   REJECTED: ['已驳回', 'tag-pink'],
   ARCHIVED: ['已归档', 'tag-blue']

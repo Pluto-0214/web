@@ -11,9 +11,9 @@ import java.time.LocalDateTime;
  * 学籍异动申请表 —— 本系统核心状态机所在（三级审批）。
  *
  * <pre>
- *   DRAFT ──学生提交──▶ PENDING_TEACHER ──辅导员通过──▶ PENDING_AFFAIRS ──教务处通过──▶ APPROVED ──归档──▶ ARCHIVED
+ *   DRAFT ──学生提交──▶ PENDING_TEACHER ──辅导员通过──▶ PENDING_AFFAIRS ──院系教务通过──▶ APPROVED ──归档──▶ ARCHIVED
  *                              │                              │
- *                              └──辅导员驳回──▶ REJECTED        └──教务处驳回──▶ REJECTED
+ *                              └──辅导员驳回──▶ REJECTED        └──院系教务驳回──▶ REJECTED
  * </pre>
  *
  * <p>version 字段用于乐观锁：两个审核人同时打开同一条待办，A 先提交后 version 变为 1，
@@ -58,7 +58,7 @@ public class StudentStatusChange {
     @Column(name = "teacher_audit_time")
     private LocalDateTime teacherAuditTime;
 
-    /** 第二关：教务处终审 */
+    /** 第二关：院系教务终审 */
     @Column(name = "audit_by", length = 50)
     private String auditBy;
 

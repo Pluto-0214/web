@@ -3,9 +3,9 @@
     <div class="card panel">
       <div style="display: flex; align-items: center; margin-bottom: 10px">
         <h3 style="margin: 0">我的毕业预审结果</h3>
-        <span class="tiny" style="margin-left: auto">系统预审后状态为「待审核」；教务处人工审核后为「通过 / 未通过」；对系统预判未通过可提交申诉</span>
+        <span class="tiny" style="margin-left: auto">系统预审后状态为「待审核」；院系教务人工审核后为「通过 / 未通过」；对系统预判未通过可提交申诉</span>
       </div>
-      <el-empty v-if="!rows.length" description="教务处尚未对你的专业年级进行毕业预审" />
+      <el-empty v-if="!rows.length" description="院系教务尚未对你的专业年级进行毕业预审" />
       <el-table v-else :data="rows" stripe>
         <el-table-column prop="auditTime" label="预审时间" width="160" />
         <el-table-column prop="majorName" label="专业" width="180" />
@@ -31,7 +31,7 @@
               <span>{{ row.auditor || '—' }}</span>
               <span v-if="row.auditNote" class="tiny">：{{ row.auditNote }}</span>
             </template>
-            <span v-else class="tiny">待教务处人工审核</span>
+            <span v-else class="tiny">待院系教务人工审核</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="100" fixed="right">
@@ -56,7 +56,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="reply" label="教务处回复" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="reply" label="院系教务回复" min-width="240" show-overflow-tooltip />
         <el-table-column prop="handledAt" label="处理时间" width="160" />
       </el-table>
     </div>
@@ -100,7 +100,7 @@ async function submit() {
   saving.value = true
   try {
     await graduationApi.submitAppeal({ auditId: current.value.id, reason: reason.value })
-    ElMessage.success('申诉已提交，等待教务处回复')
+    ElMessage.success('申诉已提交，等待院系教务回复')
     visible.value = false
     load()
   } finally {

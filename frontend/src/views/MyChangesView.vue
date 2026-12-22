@@ -6,7 +6,7 @@
       </el-select>
       <el-button type="primary" @click="search">筛选</el-button>
       <div style="flex: 1"></div>
-      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档；草稿可修改，审核中可撤回后修改</span>
+      <span class="tiny">流程：提交 → 辅导员审核 → 院系教务终审 → 归档；草稿可修改，审核中可撤回后修改</span>
       <el-button type="warning" @click="openApply">+ 新建申请</el-button>
     </div>
 
@@ -25,7 +25,7 @@
         <el-table-column label="辅导员意见" width="150">
           <template #default="{ row }">{{ dash(row.teacherOpinion) }}</template>
         </el-table-column>
-        <el-table-column label="教务处意见" width="150">
+        <el-table-column label="院系教务意见" width="150">
           <template #default="{ row }">{{ dash(row.auditOpinion) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="320" fixed="right">
@@ -78,7 +78,7 @@
         <el-descriptions-item label="辅导员审核" :span="2">
           {{ dash(current?.teacherAuditor) }} · {{ dash(current?.teacherOpinion) }} · {{ dash(current?.teacherAuditTime) }}
         </el-descriptions-item>
-        <el-descriptions-item label="教务处终审" :span="2">
+        <el-descriptions-item label="院系教务终审" :span="2">
           {{ dash(current?.auditBy) }} · {{ dash(current?.auditOpinion) }} · {{ dash(current?.auditTime) }}
         </el-descriptions-item>
       </el-descriptions>
@@ -149,7 +149,7 @@ const editingId = ref(null)
 const statusOptions = {
   DRAFT: '草稿',
   PENDING_TEACHER: '待辅导员审核',
-  PENDING_AFFAIRS: '待教务处终审',
+  PENDING_AFFAIRS: '待院系教务终审',
   APPROVED: '已通过',
   REJECTED: '已驳回',
   ARCHIVED: '已归档'

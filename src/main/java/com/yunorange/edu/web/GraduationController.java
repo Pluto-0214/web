@@ -40,7 +40,7 @@ public class GraduationController {
     /** 手动审核毕业资格：结论与系统判定不一致时必须填写说明；结果通知学生 */
     @PostMapping("/manual-audit")
     @PreAuthorize("hasAuthority('graduation:audit')")
-    @Operation(summary = "手动毕业审核", description = "教务处/管理员按学号审核单个学生；覆盖该学生旧预审快照并通知学生")
+    @Operation(summary = "手动毕业审核", description = "院系教务/管理员按学号审核单个学生；覆盖该学生旧预审快照并通知学生")
     public ApiResponse<Dtos.GraduationRow> manualAudit(@RequestBody Dtos.GraduationManualRequest req) {
         return ApiResponse.ok("审核完成", graduationService.manualAudit(req));
     }
@@ -56,7 +56,7 @@ public class GraduationController {
     @PreAuthorize("hasAuthority('student:self')")
     @Operation(summary = "提交毕业预审申诉")
     public ApiResponse<Dtos.GraduationAppealRow> appeal(@RequestBody Dtos.GraduationAppealRequest req) {
-        return ApiResponse.ok("申诉已提交，等待教务处回复", graduationService.submitAppeal(req));
+        return ApiResponse.ok("申诉已提交，等待院系教务回复", graduationService.submitAppeal(req));
     }
 
     @GetMapping("/appeals/my")

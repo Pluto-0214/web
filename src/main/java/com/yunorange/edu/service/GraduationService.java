@@ -148,7 +148,7 @@ public class GraduationService {
         Student s = studentRepository.findById(ap.getStudentId()).orElse(null);
         if (s != null) {
             notificationService.notifyUser(s.getUserId(), "GRAD_APPEAL_RESULT",
-                    "你的毕业预审申诉" + st, "教务处回复：" + ap.getReply(), "GRADUATION", ap.getId());
+                    "你的毕业预审申诉" + st, "院系教务回复：" + ap.getReply(), "GRADUATION", ap.getId());
         }
     }
 

@@ -11,7 +11,7 @@
       <el-button type="primary" @click="search">筛选</el-button>
       <div style="flex: 1"></div>
       <span class="tiny">
-        {{ store.roleCode === 'COUNSELOR' ? '只显示本班学生的申请' : '流程：提交 → 辅导员审核 → 教务处终审 → 归档' }}
+        {{ store.roleCode === 'COUNSELOR' ? '只显示本班学生的申请' : '流程：提交 → 辅导员审核 → 院系教务终审 → 归档' }}
       </span>
     </div>
 
@@ -37,7 +37,7 @@
         <el-table-column label="辅导员" width="130">
           <template #default="{ row }">{{ dash(row.teacherAuditor) }}</template>
         </el-table-column>
-        <el-table-column label="教务处" width="110">
+        <el-table-column label="院系教务" width="110">
           <template #default="{ row }">{{ dash(row.auditBy) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="220" fixed="right">
@@ -57,7 +57,7 @@
               type="warning"
               @click="openAudit(row, 'affairs')"
             >
-              教务处终审
+              院系教务终审
             </el-button>
             <el-button
               v-if="row.status === 'APPROVED' && store.has('change:archive')"
@@ -82,8 +82,8 @@
       </div>
     </div>
 
-    <!-- 审核弹窗：辅导员 / 教务处共用，按钮文案与接口不同 -->
-    <el-dialog v-model="auditVisible" :title="auditRole === 'teacher' ? '辅导员审核' : '教务处终审'" width="620px">
+    <!-- 审核弹窗：辅导员 / 院系教务共用，按钮文案与接口不同 -->
+    <el-dialog v-model="auditVisible" :title="auditRole === 'teacher' ? '辅导员审核' : '院系教务终审'" width="620px">
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="学生">{{ current?.studentName }}（{{ current?.studentNo }}）</el-descriptions-item>
         <el-descriptions-item label="班级">{{ current?.className }}</el-descriptions-item>
@@ -95,7 +95,7 @@
         <el-form-item label="审核结论">
           <el-radio-group v-model="auditForm.result">
             <el-radio-button label="APPROVED">
-              {{ auditRole === 'teacher' ? '同意，转教务处' : '通过，回写学籍状态' }}
+              {{ auditRole === 'teacher' ? '同意，转院系教务' : '通过，回写学籍状态' }}
             </el-radio-button>
             <el-radio-button label="REJECTED">驳回（必须写意见）</el-radio-button>
           </el-radio-group>
@@ -122,7 +122,7 @@
         <el-descriptions-item label="辅导员审核" :span="2">
           {{ dash(current?.teacherAuditor) }} · {{ dash(current?.teacherOpinion) }} · {{ dash(current?.teacherAuditTime) }}
         </el-descriptions-item>
-        <el-descriptions-item label="教务处终审" :span="2">
+        <el-descriptions-item label="院系教务终审" :span="2">
           {{ dash(current?.auditBy) }} · {{ dash(current?.auditOpinion) }} · {{ dash(current?.auditTime) }}
         </el-descriptions-item>
       </el-descriptions>
@@ -157,7 +157,7 @@ const page = reactive({ current: 1, size: 10, total: 0 })
 
 const statusOptions = {
   PENDING_TEACHER: '待辅导员审核',
-  PENDING_AFFAIRS: '待教务处终审',
+  PENDING_AFFAIRS: '待院系教务终审',
   APPROVED: '已通过',
   REJECTED: '已驳回',
   ARCHIVED: '已归档'
@@ -214,7 +214,7 @@ async function confirmAudit() {
     const body = { result: auditForm.result, opinion: auditForm.opinion, version: current.value.version }
     if (auditRole.value === 'teacher') {
       await changeApi.teacherAudit(current.value.id, body)
-      ElMessage.success(auditForm.result === 'APPROVED' ? '已转教务处终审' : '已驳回')
+      ElMessage.success(auditForm.result === 'APPROVED' ? '已转院系教务终审' : '已驳回')
     } else {
       await changeApi.audit(current.value.id, body)
       ElMessage.success(auditForm.result === 'APPROVED' ? '已通过，学籍状态已同步' : '已驳回')

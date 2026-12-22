@@ -178,7 +178,7 @@ async function saveClasses() {
 }
 
 function roleName(code) {
-  return { ADMIN: '系统管理员', AFFAIRS: '教务管理员', TEACHER: '任课老师', COUNSELOR: '辅导员', STUDENT: '学生' }[code] || code
+  return { ADMIN: '系统管理员', AFFAIRS: '院系教务', TEACHER: '任课老师', COUNSELOR: '辅导员', STUDENT: '学生' }[code] || code
 }
 
 async function load() {

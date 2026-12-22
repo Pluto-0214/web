@@ -44,7 +44,7 @@ public class ApprovalController {
             ApprovalStage stage = repository.findById(row.stageCode())
                     .orElseThrow(() -> new BusinessException("审批环节不存在：" + row.stageCode()));
             if ("AFFAIRS".equals(row.stageCode()) && (row.enabled() == null || row.enabled() != 1)) {
-                throw new BusinessException("教务处终审环节不能停用，否则无人能通过申请");
+                throw new BusinessException("院系教务终审环节不能停用，否则无人能通过申请");
             }
             stage.setStageName(row.stageName());
             stage.setRoleCodes(row.roleCodes());

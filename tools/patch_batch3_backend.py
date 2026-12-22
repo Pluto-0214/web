@@ -235,7 +235,7 @@ s = rep(s, """    /** 某条成绩的修改记录 */""",
     @Transactional
     public int publish(Long courseId, String semester, Boolean published) {
         if (!currentUser.isAdminOrAffairs()) {
-            throw new BusinessException(403, "只有教务处或管理员可以发布成绩");
+            throw new BusinessException(403, "只有院系教务或管理员可以发布成绩");
         }
         if (courseId == null || !StringUtils.hasText(semester)) {
             throw new BusinessException("请选择课程与学期");
@@ -335,7 +335,7 @@ s = rep(s, """    /* ==================== 内部实现 ==================== */""
         push(userId, type, title, content, refType, refId);
     }
 
-    /** 通用推送：给全部教务管理员 */
+    /** 通用推送：给全部院系教务 */
     @Transactional
     public void notifyAllAffairs(String type, String title, String content, String refType, Long refId) {
         for (SysUser u : userRepository.findByRoleCode("AFFAIRS")) {
@@ -461,7 +461,7 @@ s = rep(s, """    private final GraduationAuditRepository auditRepository;
         Student s = studentRepository.findById(ap.getStudentId()).orElse(null);
         if (s != null) {
             notificationService.notifyUser(s.getUserId(), "GRAD_APPEAL_RESULT",
-                    "你的毕业预审申诉" + st, "教务处回复：" + ap.getReply(), "GRADUATION", ap.getId());
+                    "你的毕业预审申诉" + st, "院系教务回复：" + ap.getReply(), "GRADUATION", ap.getId());
         }
     }
 
@@ -495,7 +495,7 @@ s = rep(s, """    @GetMapping("/page")""",
     @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "提交毕业预审申诉")
     public ApiResponse<Dtos.GraduationAppealRow> appeal(@RequestBody Dtos.GraduationAppealRequest req) {
-        return ApiResponse.ok("申诉已提交，等待教务处回复", graduationService.submitAppeal(req));
+        return ApiResponse.ok("申诉已提交，等待院系教务回复", graduationService.submitAppeal(req));
     }
 
     @GetMapping("/appeals/my")

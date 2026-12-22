@@ -263,7 +263,7 @@ s = rep(s, """            if (studentId != null) {
 
 s = rep(s, """        c.setStatus("PENDING_TEACHER");
         c.setApplyTime(LocalDateTime.now());""",
-"""        // 审批流配置：辅导员环节关闭时直接进入待教务处终审
+"""        // 审批流配置：辅导员环节关闭时直接进入待院系教务终审
         boolean teacherStage = stageEnabled("TEACHER");
         c.setStatus(teacherStage ? "PENDING_TEACHER" : "PENDING_AFFAIRS");
         c.setApplyTime(LocalDateTime.now());""", "submit 审批流")
@@ -271,13 +271,13 @@ s = rep(s, """        c.setStatus("PENDING_TEACHER");
 s = rep(s, """        Student s = c.getStudent();
         Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
         notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
-                "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+                "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交院系教务终审。");
         return toRow(c);""",
 """        Student s = c.getStudent();
         if (teacherStage) {
             Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
             notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
-                    "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+                    "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交院系教务终审。");
         } else {
             notificationService.notifyAllAffairs("CHANGE_SUBMITTED", s.getName() + " 提交了" + c.getChangeType() + "申请",
                     "申请原因：" + c.getReason() + "。请在「异动审批」中终审。", "CHANGE", c.getId());
@@ -290,7 +290,7 @@ s = rep(s, """        // 辅导员只能审自己班的学生
         // 辅导员只能审自己班的学生
         Long classId = c.getStudent().getClassInfo().getId();""", "teacherAudit 角色校验")
 
-s = rep(s, """        // 教务处终审""", """        // 教务处终审""", "noop")
+s = rep(s, """        // 院系教务终审""", """        // 院系教务终审""", "noop")
 
 s = rep(s, """    private StudentStatusChange get(Long id) {""",
 """    private ApprovalStage stage(String code) {

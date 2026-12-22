@@ -16,14 +16,14 @@ import org.springframework.web.bind.annotation.*;
  * <pre>
  *   POST /api/status-changes                    学生创建草稿（DRAFT）
  *   POST /api/status-changes/{id}/submit        学生提交 → 待辅导员审核（PENDING_TEACHER）
- *   POST /api/status-changes/{id}/teacher-audit 辅导员审核 → 待教务处终审 / 驳回
- *   POST /api/status-changes/{id}/audit         教务处终审 → 通过 / 驳回
- *   POST /api/status-changes/{id}/archive       教务处归档
+ *   POST /api/status-changes/{id}/teacher-audit 辅导员审核 → 待院系教务终审 / 驳回
+ *   POST /api/status-changes/{id}/audit         院系教务终审 → 通过 / 驳回
+ *   POST /api/status-changes/{id}/archive       院系教务归档
  * </pre>
  */
 @RestController
 @RequestMapping("/api/status-changes")
-@Tag(name = "异动审批", description = "学生申请 → 辅导员审核 → 教务处终审 → 归档")
+@Tag(name = "异动审批", description = "学生申请 → 辅导员审核 → 院系教务终审 → 归档")
 public class StatusChangeController {
 
     private final StatusChangeService service;
@@ -60,7 +60,7 @@ public class StatusChangeController {
 
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAnyAuthority('change:apply','change:view')")
-    @Operation(summary = "提交申请", description = "DRAFT → PENDING_TEACHER，并通知辅导员与教务处")
+    @Operation(summary = "提交申请", description = "DRAFT → PENDING_TEACHER，并通知辅导员与院系教务")
     public ApiResponse<Dtos.StatusChangeRow> submit(@PathVariable Long id) {
         return ApiResponse.ok("已提交，等待辅导员审核", service.submit(id));
     }
@@ -76,7 +76,7 @@ public class StatusChangeController {
 
     @PostMapping("/{id}/audit")
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "教务处终审", description = "PENDING_AFFAIRS → APPROVED / REJECTED，通过后回写学籍状态")
+    @Operation(summary = "院系教务终审", description = "PENDING_AFFAIRS → APPROVED / REJECTED，通过后回写学籍状态")
     public ApiResponse<Dtos.StatusChangeRow> audit(@PathVariable Long id,
                                                    @RequestBody Dtos.AuditRequest req,
                                                    Authentication auth) {

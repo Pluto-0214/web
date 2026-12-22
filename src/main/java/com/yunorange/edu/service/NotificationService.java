@@ -20,10 +20,10 @@ import java.util.List;
  *
  * <p>通知由业务事件触发，不单独建消息队列：</p>
  * <ul>
- *   <li>学生提交异动 → 只通知本班辅导员（教务处不提醒）；</li>
- *   <li>辅导员通过 → 只通知教务处（有该学生院系范围的教务账号）；</li>
+ *   <li>学生提交异动 → 只通知本班辅导员（院系教务不提醒）；</li>
+ *   <li>辅导员通过 → 只通知院系教务（有该学生院系范围的教务账号）；</li>
  *   <li>辅导员驳回 → 只通知学生本人；</li>
- *   <li>教务处终审（通过/驳回）→ 通知学生本人 + 本班辅导员；</li>
+ *   <li>院系教务终审（通过/驳回）→ 通知学生本人 + 本班辅导员；</li>
  *   <li>归档 → 通知学生本人；</li>
  *   <li>每一个审批状态变化都会单独通知学生本人。</li>
  *   <li>生成学业预警 → 通知学生本人 + 本班辅导员。</li>
@@ -98,7 +98,7 @@ public class NotificationService {
 
     /* ==================== 供业务调用的推送方法 ==================== */
 
-    /** 学生提交异动 → 只通知本班辅导员（教务处等辅导员审核通过后再提醒） */
+    /** 学生提交异动 → 只通知本班辅导员（院系教务等辅导员审核通过后再提醒） */
     @Transactional
     public void changeSubmitted(String studentName, String changeType, Long changeId,
                                 Long counselorUserId, String content) {
@@ -106,7 +106,7 @@ public class NotificationService {
                 content, "CHANGE", changeId);
     }
 
-    /** 辅导员通过 → 通知教务处（只有一个学生院系范围的教务） */
+    /** 辅导员通过 → 通知院系教务（只有一个学生院系范围的教务） */
     @Transactional
     public void changeTeacherPassed(String studentName, String changeType, Long changeId, String content,
                                     Long deptId) {
@@ -120,7 +120,7 @@ public class NotificationService {
         push(studentUserId, type, title, content, "CHANGE", changeId);
     }
 
-    /** 教务处终审 → 学生 + 辅导员 */
+    /** 院系教务终审 → 学生 + 辅导员 */
     @Transactional
     public void changeResult(String studentName, String changeType, String resultText, Long changeId,
                              Long studentUserId, Long counselorUserId, String content) {
@@ -139,7 +139,7 @@ public class NotificationService {
                 warningText + "，请关注该学生的学习情况。", "WARNING", warningId);
     }
 
-    /** 教务处发布成绩 → 通知学生本人（点击通知可进「我的学籍」查看） */
+    /** 院系教务发布成绩 → 通知学生本人（点击通知可进「我的学籍」查看） */
     @Transactional
     public void scorePublished(Long studentUserId, String courseName, String semester,
                                String scoreText, Long courseId) {
@@ -155,7 +155,7 @@ public class NotificationService {
         push(userId, type, title, content, refType, refId);
     }
 
-    /** 通用推送：给全部教务管理员 */
+    /** 通用推送：给全部院系教务 */
     @Transactional
     public void notifyAllAffairs(String type, String title, String content, String refType, Long refId) {
         for (SysUser u : userRepository.findByRoleCode("AFFAIRS")) {
@@ -163,7 +163,7 @@ public class NotificationService {
         }
     }
 
-    /** 通用推送：给教务管理员，但只发给不限院系或属于该院系的教务 */
+    /** 通用推送：给院系教务，但只发给不限院系或属于该院系的教务 */
     @Transactional
     public void notifyAllAffairs(String type, String title, String content, String refType, Long refId,
                                  Long deptId) {

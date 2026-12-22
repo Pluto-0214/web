@@ -43,7 +43,7 @@ public class OpLogAspect {
             Map.entry("StatusChangeController.apply", "创建异动申请"),
             Map.entry("StatusChangeController.submit", "提交异动申请"),
             Map.entry("StatusChangeController.teacherAudit", "辅导员审核"),
-            Map.entry("StatusChangeController.audit", "教务处终审"),
+            Map.entry("StatusChangeController.audit", "院系教务终审"),
             Map.entry("StatusChangeController.archive", "异动归档"),
             Map.entry("StatusChangeController.withdraw", "撤回异动申请"),
             Map.entry("StatusChangeController.delete", "删除异动草稿"),

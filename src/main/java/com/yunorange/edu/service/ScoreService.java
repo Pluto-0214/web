@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  *   <li>任课老师只能看到并修改<b>自己所教课程</b>的成绩，返回字段只有学号与分数——
  *       看不到姓名、班级、电话，满足「不能查看具体学生信息」；</li>
  *   <li>辅导员只能看<b>本班</b>学生成绩，且能看到姓名与班级；</li>
- *   <li>教务管理员 / 系统管理员可看全部。</li>
+ *   <li>院系教务 / 系统管理员可看全部。</li>
  * </ul>
  */
 @Service
@@ -244,7 +244,7 @@ public class ScoreService {
     @Transactional
     public int publish(Long courseId, String semester, Boolean published) {
         if (!currentUser.isAdminOrAffairs()) {
-            throw new BusinessException(403, "只有教务处或管理员可以发布成绩");
+            throw new BusinessException(403, "只有院系教务或管理员可以发布成绩");
         }
         if (courseId == null || !StringUtils.hasText(semester)) {
             throw new BusinessException("请选择课程与学期");
@@ -253,7 +253,7 @@ public class ScoreService {
         String sem = semester.trim();
 
         // 发布前先找出本次会从「未发布」变成「已发布」的成绩：
-        // 通常是任课老师改分（改分会把该行置为未发布）后由教务处重新发布的那条。
+        // 通常是任课老师改分（改分会把该行置为未发布）后由院系教务重新发布的那条。
         // 同一学生同一课程若有多轮未发布成绩，通知里取最高分，一条通知即可。
         java.util.Map<Long, Score> toNotify = new java.util.LinkedHashMap<>();
         if (flag == 1) {
@@ -291,7 +291,7 @@ public class ScoreService {
     @Transactional
     public Dtos.ScoreEntryRow publishOne(Long scoreId) {
         if (!currentUser.isAdminOrAffairs()) {
-            throw new BusinessException(403, "只有教务处或管理员可以发布成绩");
+            throw new BusinessException(403, "只有院系教务或管理员可以发布成绩");
         }
         Score s = scoreRepository.findById(scoreId)
                 .orElseThrow(() -> new BusinessException("成绩记录不存在：" + scoreId));

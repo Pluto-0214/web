@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""毕业审核：增加「手动审核」单个学生（教务处按学号核对规则并给出结论，与系统判定不同需填说明，结果通知学生）。"""
+"""毕业审核：增加「手动审核」单个学生（院系教务按学号核对规则并给出结论，与系统判定不同需填说明，结果通知学生）。"""
 import io
 
 BASE = r"D:\JavaClass\Final_Project\src\main\java\com\yunorange\edu"
@@ -284,7 +284,7 @@ s = rep(s, """    @GetMapping("/my")
     /** 手动审核毕业资格：结论与系统判定不一致时必须填写说明；结果通知学生 */
     @PostMapping("/manual-audit")
     @PreAuthorize("hasAuthority('graduation:audit')")
-    @Operation(summary = "手动毕业审核", description = "教务处/管理员按学号审核单个学生；覆盖该学生旧预审快照并通知学生")
+    @Operation(summary = "手动毕业审核", description = "院系教务/管理员按学号审核单个学生；覆盖该学生旧预审快照并通知学生")
     public ApiResponse<Dtos.GraduationRow> manualAudit(@RequestBody Dtos.GraduationManualRequest req) {
         return ApiResponse.ok("审核完成", graduationService.manualAudit(req));
     }

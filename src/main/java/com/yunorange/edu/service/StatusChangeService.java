@@ -30,7 +30,7 @@ import java.util.Set;
  * 学籍异动审批服务 —— 三级审批链（对应功能 CHG-01~05）。
  *
  * <pre>
- *   学生提交       辅导员审核        教务处终审
+ *   学生提交       辅导员审核        院系教务终审
  *   DRAFT ──▶ PENDING_TEACHER ──▶ PENDING_AFFAIRS ──▶ APPROVED ──▶ ARCHIVED
  *                    │                     │
  *                    └─驳回─▶ REJECTED     └─驳回─▶ REJECTED
@@ -41,7 +41,7 @@ import java.util.Set;
  *   <li>同一学生同时只能有一条在途单（DRAFT / PENDING_TEACHER / PENDING_AFFAIRS）；</li>
  *   <li>驳回必须写意见，学生才能知道要补什么材料；</li>
  *   <li>审批带 version 乐观锁，两个审核人同时处理时后提交者收到 409；</li>
- *   <li>教务处通过后才回写学籍状态；每一步都会给相关人推送站内通知。</li>
+ *   <li>院系教务通过后才回写学籍状态；每一步都会给相关人推送站内通知。</li>
  * </ol>
  */
 @Service
@@ -51,7 +51,7 @@ public class StatusChangeService {
     private static final Set<String> TYPES = Set.of("休学", "复学", "转专业", "退学");
     private static final List<String> IN_FLIGHT = List.of("DRAFT", "PENDING_TEACHER", "PENDING_AFFAIRS");
 
-    /** 教务处通过后回写学籍状态的映射表 */
+    /** 院系教务通过后回写学籍状态的映射表 */
     private static final Map<String, String> STATUS_AFTER_APPROVE = Map.of(
             "休学", "休学",
             "复学", "在读",
@@ -197,7 +197,7 @@ public class StatusChangeService {
         if (!"DRAFT".equals(c.getStatus())) {
             throw new BusinessException(409, "只有草稿状态的申请才能提交，当前状态：" + statusText(c.getStatus()));
         }
-        // 审批流配置：辅导员环节关闭时直接进入待教务处终审
+        // 审批流配置：辅导员环节关闭时直接进入待院系教务终审
         boolean teacherStage = stageEnabled("TEACHER");
         c.setStatus(teacherStage ? "PENDING_TEACHER" : "PENDING_AFFAIRS");
         c.setApplyTime(LocalDateTime.now());
@@ -208,20 +208,20 @@ public class StatusChangeService {
         Long studentUserId = studentUserId(s);
         Long deptId = s.getClassInfo().getMajor().getDept().getId();
         if (teacherStage) {
-            // 当前环节是辅导员：只通知本班辅导员，教务处此时不提醒
+            // 当前环节是辅导员：只通知本班辅导员，院系教务此时不提醒
             Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
             notificationService.changeSubmitted(s.getName(), c.getChangeType(), c.getId(), counselorUserId,
-                    "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交教务处终审。");
+                    "申请原因：" + c.getReason() + "。请辅导员先在「异动审批」中审核，再提交院系教务终审。");
             notificationService.changeProgress(studentUserId, NotificationService.CHANGE_SUBMITTED,
                     "你的" + c.getChangeType() + "申请已提交，等待辅导员审核",
                     "当前状态：待辅导员审核。辅导员审核通过或驳回后会再次通知你。", c.getId());
         } else {
-            // 审批流配置关闭了辅导员环节：直接进入教务处，只通知教务 + 学生
+            // 审批流配置关闭了辅导员环节：直接进入院系教务，只通知教务 + 学生
             notificationService.notifyAllAffairs("CHANGE_SUBMITTED", s.getName() + " 提交了" + c.getChangeType() + "申请",
                     "申请原因：" + c.getReason() + "。请在「异动审批」中终审。", "CHANGE", c.getId(), deptId);
             notificationService.changeProgress(studentUserId, NotificationService.CHANGE_SUBMITTED,
-                    "你的" + c.getChangeType() + "申请已提交，等待教务处终审",
-                    "当前状态：待教务处终审（辅导员审核环节已关闭）。", c.getId());
+                    "你的" + c.getChangeType() + "申请已提交，等待院系教务终审",
+                    "当前状态：待院系教务终审（辅导员审核环节已关闭）。", c.getId());
         }
         return toRow(c);
     }
@@ -251,13 +251,13 @@ public class StatusChangeService {
         return toRow(c);
     }
 
-    /** 学生撤回：审核中（待辅导员审核 / 待教务处终审）→ 回到草稿；管理员/教务也可处理 */
+    /** 学生撤回：审核中（待辅导员审核 / 待院系教务终审）→ 回到草稿；管理员/教务也可处理 */
     @Transactional
     public Dtos.StatusChangeRow withdraw(Long id) {
         StudentStatusChange c = get(id);
         checkOwn(c);
         if (!"PENDING_TEACHER".equals(c.getStatus()) && !"PENDING_AFFAIRS".equals(c.getStatus())) {
-            throw new BusinessException(409, "只有审核中的申请（待辅导员审核 / 待教务处终审）可以撤回，当前状态："
+            throw new BusinessException(409, "只有审核中的申请（待辅导员审核 / 待院系教务终审）可以撤回，当前状态："
                     + statusText(c.getStatus()));
         }
         c.setStatus("DRAFT");
@@ -335,12 +335,12 @@ public class StatusChangeService {
         Long studentUserId = studentUserId(s);
         Long deptId = s.getClassInfo().getMajor().getDept().getId();
         if ("APPROVED".equals(result)) {
-            // 辅导员通过后才通知教务处终审
+            // 辅导员通过后才通知院系教务终审
             notificationService.changeTeacherPassed(s.getName(), c.getChangeType(), c.getId(),
-                    "辅导员 " + auditor + " 已通过，请教务处在「异动审批」中终审。", deptId);
+                    "辅导员 " + auditor + " 已通过，请院系教务在「异动审批」中终审。", deptId);
             notificationService.changeProgress(studentUserId, NotificationService.CHANGE_TEACHER_PASSED,
-                    "你的" + c.getChangeType() + "申请已通过辅导员审核，等待教务处终审",
-                    "当前状态：待教务处终审。教务处终审后会再次通知你。", c.getId());
+                    "你的" + c.getChangeType() + "申请已通过辅导员审核，等待院系教务终审",
+                    "当前状态：待院系教务终审。院系教务终审后会再次通知你。", c.getId());
         } else {
             // 辅导员驳回：只通知学生本人，不需要提醒其他审核人
             notificationService.changeProgress(studentUserId, NotificationService.CHANGE_RESULT,
@@ -350,17 +350,17 @@ public class StatusChangeService {
         return toRow(c);
     }
 
-    /* ==================== 教务处：终审与归档 ==================== */
+    /* ==================== 院系教务：终审与归档 ==================== */
 
     @Transactional
     public Dtos.StatusChangeRow audit(Long id, Dtos.AuditRequest req, String auditor) {
         requireStageRole("AFFAIRS");
         StudentStatusChange c = get(id);
         if (!"PENDING_AFFAIRS".equals(c.getStatus())) {
-            throw new BusinessException(409, "该申请不在「待教务处终审」状态，当前：" + statusText(c.getStatus()));
+            throw new BusinessException(409, "该申请不在「待院系教务终审」状态，当前：" + statusText(c.getStatus()));
         }
         if (req.version() != null && !req.version().equals(c.getVersion())) {
-            throw new BusinessException(409, "该申请已被其他教务处理，请刷新后重试");
+            throw new BusinessException(409, "该申请已被其他院系教务处理，请刷新后重试");
         }
         String result = req.result() == null ? "" : req.result().toUpperCase();
         if (!"APPROVED".equals(result) && !"REJECTED".equals(result)) {
@@ -385,10 +385,10 @@ public class StatusChangeService {
 
         Long counselorUserId = teacherService.counselorUserIdOfClass(s.getClassInfo().getId());
         notificationService.changeResult(s.getName(), c.getChangeType(),
-                "APPROVED".equals(result) ? "已通过" : "被教务处驳回",
+                "APPROVED".equals(result) ? "已通过" : "被院系教务驳回",
                 c.getId(), studentUserId(s), counselorUserId,
                 "APPROVED".equals(result)
-                        ? "教务处已通过，学籍状态已同步更新。"
+                        ? "院系教务已通过，学籍状态已同步更新。"
                         : "驳回意见：" + req.opinion());
         return toRow(c);
     }
@@ -452,7 +452,7 @@ public class StatusChangeService {
         return switch (status) {
             case "DRAFT" -> "草稿";
             case "PENDING_TEACHER" -> "待辅导员审核";
-            case "PENDING_AFFAIRS" -> "待教务处终审";
+            case "PENDING_AFFAIRS" -> "待院系教务终审";
             case "APPROVED" -> "已通过";
             case "REJECTED" -> "已驳回";
             case "ARCHIVED" -> "已归档";

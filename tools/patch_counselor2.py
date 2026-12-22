@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""教务处/管理员在「教师管理」指定辅导员管理班级（与用户管理的分配互为同一份数据）。"""
+"""院系教务/管理员在「教师管理」指定辅导员管理班级（与用户管理的分配互为同一份数据）。"""
 import io
 
 BASE = r"D:\JavaClass\Final_Project\src\main\java\com\yunorange\edu"
@@ -40,7 +40,7 @@ s = rep(s, """        this.changeRepository = changeRepository;
         this.studentRepository = studentRepository;
     }""", "TeacherService 赋值")
 s = rep(s, """    private Dtos.TeacherRow toRow(Teacher t, Map<Long, String> courseNames,""",
-"""    /* ==================== 辅导员管理班级（教务处/管理员在教师管理中指定） ==================== */
+"""    /* ==================== 辅导员管理班级（院系教务/管理员在教师管理中指定） ==================== */
 
     /** 全部班级 + 该辅导员是否管理（指定班级用） */
     @Transactional(readOnly = true)

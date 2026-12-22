@@ -11,7 +11,7 @@ ALTER TABLE sys_user
   ADD COLUMN dept_id BIGINT NULL COMMENT '所属院系（为空表示不限院系）';
 ALTER TABLE sys_user ADD INDEX idx_user_dept (dept_id);
 
--- 演示账号：只管理计算机学院的教务管理员（密码与 admin 相同，即 123456）
+-- 演示账号：只管理计算机学院的院系教务（密码与 admin 相同，即 123456）
 INSERT IGNORE INTO sys_user
   (username, password, real_name, role_code, must_change_password, teacher_id, status,
    fail_count, lock_until, created_at, password_changed_at, token_version, dept_id)
@@ -49,7 +49,7 @@ CREATE TABLE sys_role_permission (
 
 INSERT INTO sys_role (role_code, role_name, description) VALUES
   ('ADMIN', '系统管理员', '平台维护者，拥有全部权限'),
-  ('AFFAIRS', '教务管理员', '学籍、异动终审、毕业、预警、教师管理、成绩查询'),
+  ('AFFAIRS', '院系教务', '学籍、异动终审、毕业、预警、教师管理、成绩查询'),
   ('TEACHER', '任课老师', '按课程生成，只能录入本人课程成绩'),
   ('COUNSELOR', '辅导员', '按班级生成，审核本班异动、查看本班学生与成绩'),
   ('STUDENT', '学生', '查看本人学籍、提交异动、接收通知');
@@ -62,7 +62,7 @@ INSERT INTO sys_permission (perm_code, perm_name, module) VALUES
   ('change:view', '异动查看', '异动'),
   ('change:apply', '异动申请', '异动'),
   ('change:teacher_audit', '辅导员审核', '异动'),
-  ('change:audit', '教务处终审', '异动'),
+  ('change:audit', '院系教务终审', '异动'),
   ('change:archive', '异动归档', '异动'),
   ('graduation:audit', '毕业审核', '毕业'),
   ('warning:view', '学业预警', '预警'),
@@ -104,4 +104,4 @@ CREATE TABLE approval_stage (
 
 INSERT INTO approval_stage (stage_code, seq, stage_name, role_codes, enabled) VALUES
   ('TEACHER', 1, '辅导员审核', 'COUNSELOR', 1),
-  ('AFFAIRS', 2, '教务处终审', 'ADMIN,AFFAIRS', 1);
+  ('AFFAIRS', 2, '院系教务终审', 'ADMIN,AFFAIRS', 1);

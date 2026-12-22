@@ -38,7 +38,7 @@ CREATE TABLE graduation_appeal (
   student_id BIGINT       NOT NULL                COMMENT '申诉学生',
   reason     VARCHAR(500) NOT NULL                COMMENT '申诉理由',
   status     VARCHAR(20)  NOT NULL DEFAULT '待处理' COMMENT '待处理/已受理/已驳回',
-  reply      VARCHAR(500)                         COMMENT '教务处回复',
+  reply      VARCHAR(500)                         COMMENT '院系教务回复',
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
   handled_by VARCHAR(50)                          COMMENT '处理人',
   handled_at DATETIME                             COMMENT '处理时间',

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""学生异动申请：草稿可修改（类型/原因），审核中（待辅导员/待教务处）可撤回为草稿并清空中间审核结果。"""
+"""学生异动申请：草稿可修改（类型/原因），审核中（待辅导员/待院系教务）可撤回为草稿并清空中间审核结果。"""
 import io
 
 BASE = r"D:\JavaClass\Final_Project\src\main\java\com\yunorange\edu"
@@ -64,13 +64,13 @@ s = rep(s, """    /** 学生撤回：待辅导员审核 → 回到草稿；管�
         return toRow(c);
     }
 
-    /** 学生撤回：审核中（待辅导员审核 / 待教务处终审）→ 回到草稿；管理员/教务也可处理 */
+    /** 学生撤回：审核中（待辅导员审核 / 待院系教务终审）→ 回到草稿；管理员/教务也可处理 */
     @Transactional
     public Dtos.StatusChangeRow withdraw(Long id) {
         StudentStatusChange c = get(id);
         checkOwn(c);
         if (!"PENDING_TEACHER".equals(c.getStatus()) && !"PENDING_AFFAIRS".equals(c.getStatus())) {
-            throw new BusinessException(409, "只有审核中的申请（待辅导员审核 / 待教务处终审）可以撤回，当前状态："
+            throw new BusinessException(409, "只有审核中的申请（待辅导员审核 / 待院系教务终审）可以撤回，当前状态："
                     + statusText(c.getStatus()));
         }
         c.setStatus("DRAFT");
@@ -120,8 +120,8 @@ wr(p, s)
 # ---------- MyChangesView ----------
 p = FRONT + r"\views\MyChangesView.vue"
 s = rd(p)
-s = rep(s, """      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档</span>""",
-"""      <span class="tiny">流程：提交 → 辅导员审核 → 教务处终审 → 归档；草稿可修改，审核中可撤回后修改</span>""", "MyChanges 提示")
+s = rep(s, """      <span class="tiny">流程：提交 → 辅导员审核 → 院系教务终审 → 归档</span>""",
+"""      <span class="tiny">流程：提交 → 辅导员审核 → 院系教务终审 → 归档；草稿可修改，审核中可撤回后修改</span>""", "MyChanges 提示")
 s = rep(s, """        <el-table-column label="操作" width="230" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openView(row)">查看</el-button>

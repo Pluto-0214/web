@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 
 /**
  * 用户表（登录账号）。
- * <p>role_code 就是简化版 RBAC 的「角色」：ADMIN 系统管理员、AFFAIRS 教务管理员、
+ * <p>role_code 就是简化版 RBAC 的「角色」：ADMIN 系统管理员、AFFAIRS 院系教务、
  * TEACHER 教师、STUDENT 学生。权限码与角色的映射写在 PermissionService 里，
  * 后续要升级成「用户-角色-权限」三张表时，只需要替换那一个类。</p>
  */

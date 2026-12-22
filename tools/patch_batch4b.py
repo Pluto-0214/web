@@ -49,7 +49,7 @@ s = rep(s, """    /* ==================== 模板下载 ==================== */""
 
     public Dtos.ImportResult importUsers(MultipartFile file) throws IOException {
         Map<String, String> roles = Map.of(
-                "系统管理员", "ADMIN", "教务管理员", "AFFAIRS", "任课老师", "TEACHER",
+                "系统管理员", "ADMIN", "院系教务", "AFFAIRS", "任课老师", "TEACHER",
                 "辅导员", "COUNSELOR", "学生", "STUDENT",
                 "ADMIN", "ADMIN", "AFFAIRS", "AFFAIRS", "TEACHER", "TEACHER",
                 "COUNSELOR", "COUNSELOR", "STUDENT", "STUDENT");
@@ -74,7 +74,7 @@ s = rep(s, """    /* ==================== 模板下载 ==================== */""
                     String deptName = cell(row, 3);
                     String role = roles.get(roleText);
                     if (role == null) {
-                        throw new BusinessException("角色只能填 系统管理员/教务管理员/任课老师/辅导员/学生");
+                        throw new BusinessException("角色只能填 系统管理员/院系教务/任课老师/辅导员/学生");
                     }
                     Long deptId = null;
                     if (StringUtils.hasText(deptName)) {
@@ -103,8 +103,8 @@ s = rep(s, """            case "scores" -> {
                 sample = new String[]{"2023010101", "C001", "2025-2026-1", "86", "正考"};
             }
             case "users" -> {
-                headers = new String[]{"账号", "姓名", "角色（系统管理员/教务管理员/任课老师/辅导员/学生）", "院系（可留空）"};
-                sample = new String[]{"affairs_art", "艺术学院教务", "教务管理员", "数字媒体与创意设计学院"};
+                headers = new String[]{"账号", "姓名", "角色（系统管理员/院系教务/任课老师/辅导员/学生）", "院系（可留空）"};
+                sample = new String[]{"affairs_art", "艺术学院教务", "院系教务", "数字媒体与创意设计学院"};
             }""", "ImportService 模板 users")
 write("service\\ImportService.java", s, BASE)
 
@@ -280,7 +280,7 @@ const page = reactive({ current: 1, size: 10, total: 0 })
 const form = reactive({ username: '', realName: '', roleCode: 'AFFAIRS', deptId: null })
 
 function roleName(code) {
-  return { ADMIN: '系统管理员', AFFAIRS: '教务管理员', TEACHER: '任课老师', COUNSELOR: '辅导员', STUDENT: '学生' }[code] || code
+  return { ADMIN: '系统管理员', AFFAIRS: '院系教务', TEACHER: '任课老师', COUNSELOR: '辅导员', STUDENT: '学生' }[code] || code
 }
 
 async function load() {
@@ -438,7 +438,7 @@ s = rep(s, """    </div>
     <div class="card panel" style="max-width: 900px; margin-top: 14px">
       <div style="display: flex; align-items: center; margin-bottom: 12px">
         <h3 style="margin: 0">异动审批环节</h3>
-        <span class="tiny" style="margin-left: auto">可改环节名称与参与角色；停用「辅导员审核」则学生提交后直接进入教务处终审（终审环节不可停用）</span>
+        <span class="tiny" style="margin-left: auto">可改环节名称与参与角色；停用「辅导员审核」则学生提交后直接进入院系教务终审（终审环节不可停用）</span>
       </div>
       <el-table :data="stages" size="small">
         <el-table-column prop="seq" label="顺序" width="70" />

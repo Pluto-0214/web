@@ -309,9 +309,9 @@ write("views\\MyGraduationView.vue", r'''<template>
     <div class="card panel">
       <div style="display: flex; align-items: center; margin-bottom: 10px">
         <h3 style="margin: 0">我的毕业预审结果</h3>
-        <span class="tiny" style="margin-left: auto">由教务处按培养方案批量预审生成；对结论有异议可以提交申诉</span>
+        <span class="tiny" style="margin-left: auto">由院系教务按培养方案批量预审生成；对结论有异议可以提交申诉</span>
       </div>
-      <el-empty v-if="!rows.length" description="教务处尚未对你的专业年级进行毕业预审" />
+      <el-empty v-if="!rows.length" description="院系教务尚未对你的专业年级进行毕业预审" />
       <el-table v-else :data="rows" stripe>
         <el-table-column prop="auditTime" label="预审时间" width="160" />
         <el-table-column prop="majorName" label="专业" width="180" />
@@ -346,7 +346,7 @@ write("views\\MyGraduationView.vue", r'''<template>
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="reply" label="教务处回复" min-width="240" show-overflow-tooltip />
+        <el-table-column prop="reply" label="院系教务回复" min-width="240" show-overflow-tooltip />
         <el-table-column prop="handledAt" label="处理时间" width="160" />
       </el-table>
     </div>
@@ -390,7 +390,7 @@ async function submit() {
   saving.value = true
   try {
     await graduationApi.submitAppeal({ auditId: current.value.id, reason: reason.value })
-    ElMessage.success('申诉已提交，等待教务处回复')
+    ElMessage.success('申诉已提交，等待院系教务回复')
     visible.value = false
     load()
   } finally {

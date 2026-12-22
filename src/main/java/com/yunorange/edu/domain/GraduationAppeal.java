@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
-/** 毕业预审申诉：学生对预审结果有异议时提交，教务处处理并回复。 */
+/** 毕业预审申诉：学生对预审结果有异议时提交，院系教务处理并回复。 */
 @Entity
 @Table(name = "graduation_appeal")
 public class GraduationAppeal {

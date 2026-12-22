@@ -53,7 +53,7 @@
     <div class="card panel" style="max-width: 900px; margin-top: 14px">
       <div style="display: flex; align-items: center; margin-bottom: 12px">
         <h3 style="margin: 0">异动审批环节</h3>
-        <span class="tiny" style="margin-left: auto">可改环节名称与参与角色；停用「辅导员审核」则学生提交后直接进入教务处终审（终审环节不可停用）</span>
+        <span class="tiny" style="margin-left: auto">可改环节名称与参与角色；停用「辅导员审核」则学生提交后直接进入院系教务终审（终审环节不可停用）</span>
       </div>
       <el-table :data="stages" size="small">
         <el-table-column prop="seq" label="顺序" width="70" />
